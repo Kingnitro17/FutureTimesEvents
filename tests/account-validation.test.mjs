@@ -9,6 +9,11 @@ test('recovery validates email and matching minimum-length passwords',()=>{
  assert.equal(recoveryEmailSchema.parse(' guest@example.com '),'guest@example.com');
  assert.equal(recoveryEmailSchema.safeParse('not-email').success,false);
  assert.equal(newPasswordSchema.safeParse({password:'short',confirm:'short'}).success,false);
- assert.equal(newPasswordSchema.safeParse({password:'long-enough-password',confirm:'different'}).success,false);
- assert.equal(newPasswordSchema.safeParse({password:'long-enough-password',confirm:'long-enough-password'}).success,true);
+ assert.equal(newPasswordSchema.safeParse({password:'Long-enough-password2',confirm:'different'}).success,false);
+ assert.equal(newPasswordSchema.safeParse({password:'Long-enough-password2',confirm:'Long-enough-password2'}).success,true);
+});
+
+test('recovery passwords match the app minimum and character rules',()=>{
+ for(const password of ['Abcdefghi1','alllowercase12345','ALLUPPERCASE12345','NoNumbersAtAllHere','A'.repeat(129)+'a1'])assert.equal(newPasswordSchema.safeParse({password,confirm:password}).success,false);
+ const password='UniquePassphrase42';assert.equal(newPasswordSchema.safeParse({password,confirm:password}).success,true);
 });

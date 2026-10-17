@@ -72,18 +72,20 @@ export default function AccountExperience({
       className={`account-experience ${auth ? "auth-experience" : "member-experience"} account-${path.slice(1)}`}
     >
       {!auth && user && (
-        <nav className="account-nav container" aria-label="Your account">
-          {links.map(({ href, label, icon: Icon }) => (
-            <Link
-              key={href}
-              href={href}
-              aria-current={path === href ? "page" : undefined}
-            >
-              <Icon size={16} />
-              {label}
-            </Link>
-          ))}
-        </nav>
+        <div className="account-nav-bar">
+          <nav className="account-nav container" aria-label="Your account">
+            {links.map(({ href, label, icon: Icon }) => (
+              <Link
+                key={href}
+                href={href}
+                aria-current={path === href ? "page" : undefined}
+              >
+                <Icon size={16} />
+                {label}
+              </Link>
+            ))}
+          </nav>
+        </div>
       )}
       {children}
     </div>

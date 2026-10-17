@@ -2,7 +2,13 @@ import { z } from "zod";
 export const recoveryEmailSchema = z.string().trim().email().max(254);
 export const newPasswordSchema = z
   .object({
-    password: z.string().min(8, "Use at least 8 characters.").max(128),
+    password: z
+      .string()
+      .min(12, "Use at least 12 characters.")
+      .max(128)
+      .regex(/[a-z]/, "Include a lowercase letter.")
+      .regex(/[A-Z]/, "Include an uppercase letter.")
+      .regex(/[0-9]/, "Include a number."),
     confirm: z.string(),
   })
   .refine((value) => value.password === value.confirm, {
