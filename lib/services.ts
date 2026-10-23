@@ -1,3 +1,4 @@
+import { webServiceForPackage } from "@/lib/web-services";
 import { z } from "zod";
 import { getSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { serviceSchema } from "./hire-validation";
@@ -16,7 +17,14 @@ export async function listServices() {
     throw new Error(
       "The hire catalogue is unavailable right now. Please try again.",
     );
-  return z.array(serviceSchema).parse(data);
+  return z
+    .array(serviceSchema)
+    .parse(data)
+    .filter((service) => !!webServiceForPackage(service))
+    .map((service) => ({
+      ...service,
+      image_url: webServiceForPackage(service)!.image,
+    }));
 }
 export function formatMoney(amount: number, currency: string) {
   try {
@@ -29,7 +37,18 @@ export function formatMoney(amount: number, currency: string) {
   }
 }
 export function labelCategory(category: string) {
-  return category.replaceAll("_", " ");
+  const names: Record<string, string> = {
+    mascots: "Mascots",
+    tents: "Cabanas",
+    stages: "Stage hire",
+    photography: "Photography",
+    videography: "Videography",
+    media: "Photography & videography",
+    audio: "Premium sound",
+    paintball: "Target shooting",
+    target_shooting: "Target shooting",
+  };
+  return names[category] || category.replaceAll("_", " ");
 }
 export function hireTime(value: string) {
   return new Date(value).toLocaleString("en-GB", {

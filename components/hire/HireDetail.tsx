@@ -1,4 +1,5 @@
 "use client";
+import { webServiceForPackage } from "@/lib/web-services";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import HireArtwork from "./HireArtwork";
@@ -46,7 +47,10 @@ export default function HireDetail({ id }: { id: string }) {
           .eq("is_active", true)
           .maybeSingle();
         if (error || !data) throw new Error();
-        if (active) setService(serviceSchema.parse(data));
+        const parsed = serviceSchema.parse(data);
+        const offering = webServiceForPackage(parsed);
+        if (!offering) throw new Error("Not currently offered");
+        if (active) setService({ ...parsed, image_url: offering.image });
       } catch {
         if (active)
           setLoadError(
@@ -191,7 +195,11 @@ export default function HireDetail({ id }: { id: string }) {
           <div className="ft-service-layout">
             <div>
               <div className="ft-service-image">
-                <HireArtwork src={service.image_url} category={service.category} priority/>
+                <HireArtwork
+                  src={service.image_url}
+                  category={service.category}
+                  priority
+                />
               </div>
               <div className="ft-panel">
                 <span className="ft-eyebrow">PLAN YOUR SETUP</span>
@@ -392,4 +400,3 @@ export default function HireDetail({ id }: { id: string }) {
     </div>
   );
 }
-

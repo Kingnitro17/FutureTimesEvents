@@ -455,7 +455,8 @@ export default function HomePage() {
             </span>
             <h2>Make your next event happen.</h2>
             <p>
-              Equipment, event services and organiser tools. All in one place.
+              Mascots, cabanas, stage hire, photography & videography, target
+              shooting and premium sound. From Future Times Events.
             </p>
           </div>
           <div>
