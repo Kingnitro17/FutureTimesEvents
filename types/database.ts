@@ -74,6 +74,7 @@ export interface Database {
 
       events: {
         Row: {
+          price: number;
           id: string;
           title: string;
           slug: string;

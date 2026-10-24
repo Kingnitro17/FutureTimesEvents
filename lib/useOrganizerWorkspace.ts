@@ -7,6 +7,9 @@ import type {
   WorkspaceTicket,
 } from "@/lib/organizer-workspace";
 const eventSchema = z.object({
+  category_label: z.string(),
+  price: z.union([z.number(), z.string()]).nullable(),
+  review_notes: z.string().nullable(),
   id: z.string().uuid(),
   title: z.string(),
   slug: z.string().nullable(),
@@ -70,7 +73,7 @@ export function useOrganizerWorkspace(userId?: string) {
         const result = await client
           .from("events")
           .select(
-            "id,title,slug,status,date,time,venue_name,venue,city,image_url,capacity,description,organizer_notes",
+            "id,title,slug,status,date,time,venue_name,venue,city,image_url,capacity,description,organizer_notes,category_label,price,review_notes",
           )
           .eq("organizer_id", userId)
           .order("created_at", { ascending: false })

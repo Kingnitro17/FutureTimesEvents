@@ -78,7 +78,7 @@ test('public profiles and staff ticket access expose only minimum data', () => {
   assert.match(migration, /DROP POLICY IF EXISTS "tickets_host_read"/);
   assert.doesNotMatch(migration, /CREATE POLICY "tickets_host_read"/);
   assert.match(migration, /CREATE OR REPLACE FUNCTION public\.get_checkin_stats/);
-  assert.match(checkinPage, /\.rpc\('get_checkin_stats'/);
+  assert.match(checkinPage, /\.rpc\(["']get_checkin_stats["']/);
 
   const eventStaffPolicy = migration.slice(
     migration.indexOf('CREATE POLICY "event_staff_own_read"'),
@@ -97,7 +97,7 @@ test('push endpoints bind users and reject unauthorized sends', () => {
   assert.match(pushSendRoute, /PUSH_INTERNAL_SECRET/);
   assert.match(pushSendRoute, /timingSafeEqual/);
   assert.match(pushSendRoute, /\['admin', 'super_admin'\]\.includes/);
-  assert.match(pushSendRoute, /profile\.account_status !== 'active'/);
+  assert.match(pushSendRoute, /profile\.account_status !== ["']active["']/);
   assert.match(pushSendRoute, /SendSchema\.safeParse/);
 });
 
@@ -126,11 +126,11 @@ test('Liquid Lounge setup grants scoped management and multi-ticket capacity', (
 });
 
 test('scan API requires an active server-verified staff profile', () => {
-  assert.match(scanRoute, /\.select\('role, account_status'\)/);
+  assert.match(scanRoute, /\.select\(["']role, account_status["']\)/);
   assert.match(scanRoute, /profile\.account_status !== 'active'/);
-  assert.match(scanRoute, /\.eq\('is_active', true\)/);
+  assert.match(scanRoute, /\.eq\(["']is_active["'], true\)/);
   assert.match(scanRoute, /hashToken\(qrToken\)/);
-  assert.match(scanRoute, /adminClient\.rpc\('verify_and_checkin'/);
+  assert.match(scanRoute, /adminClient\.rpc\(\s*["']verify_and_checkin["']/);
 });
 
 test('Supabase clients have no silent live-production fallback', () => {
@@ -151,8 +151,8 @@ test('event publication is restricted to the server-verified super-admin review 
   const reviewRoute = read('app/api/admin/events/review/route.ts');
   const submitRoute = read('app/api/events/submit/route.ts');
   const migration = read('supabase/migrations/010_event_review_workflow.sql');
-  assert.match(reviewRoute, /profile\.role !== 'super_admin'/);
-  assert.match(reviewRoute, /eq\('status', 'pending_review'\)/);
+  assert.match(reviewRoute, /profile\.role !== ["']super_admin["']/);
+  assert.match(reviewRoute, /eq\(["']status["'], ["']pending_review["']\)/);
   assert.match(submitRoute, /server\.auth\.getUser\(\)/);
   assert.match(migration, /protect_event_review_fields/);
   assert.match(migration, /organizer_id = auth\.uid\(\)/);

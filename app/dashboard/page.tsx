@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -42,6 +42,7 @@ import {
   type WorkspaceEvent,
 } from "@/lib/organizer-workspace";
 import { WEB_SERVICES } from "@/lib/web-services";
+import { eventDraftSchema, eventDraftError } from "@/lib/event-draft";
 import { zimbabweToday } from "@/lib/home-discovery";
 import styles from "./dashboard.module.css";
 function EventArtwork({ event }: { event: WorkspaceEvent }) {
@@ -73,6 +74,12 @@ export default function DashboardPage() {
     "overview" | "events" | "analytics" | "create"
   >("overview");
   const router = useRouter();
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("view") === "create") {
+      const timer = window.setTimeout(() => setActiveTab("create"), 0);
+      return () => clearTimeout(timer);
+    }
+  }, []);
 
   const [newEvent, setNewEvent] = useState({
     title: "",
@@ -89,91 +96,170 @@ export default function DashboardPage() {
   const [isCreating, setIsCreating] = useState(false);
   const [savedDraftId, setSavedDraftId] = useState<string | null>(null);
 
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [formError, setFormError] = useState("");
+  const [retainedImage, setRetainedImage] = useState("");
+  const [formKey, setFormKey] = useState(0);
+  const inventoryConfigured =
+    !!editingId &&
+    workspace.events.some(
+      (event) => event.id === editingId && event.status === "changes_requested",
+    );
+  const draftIdRef = useRef<string | null>(null);
   const busyRef = useRef(false);
   const handleCreateEvent = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user || busyRef.current) return;
+    setFormError("");
+    const parsed = eventDraftSchema.safeParse(newEvent);
+    if (!parsed.success) {
+      setFormError(
+        parsed.error.issues[0]?.message || "Check your event details.",
+      );
+      return;
+    }
     busyRef.current = true;
     setIsCreating(true);
-
+    const eventId = editingId ?? draftIdRef.current ?? crypto.randomUUID();
+    draftIdRef.current = eventId;
     try {
-      let imageUrl = "";
+      let imageUrl = retainedImage;
       if (imageFile) {
-        const ext = imageFile.name.split(".").pop();
-        const path = `events/${Date.now()}-${Math.random().toString(36).substring(7)}.${ext}`;
-        const { error: uploadError } = await supabase.storage
+        if (
+          !["image/jpeg", "image/png", "image/webp"].includes(imageFile.type) ||
+          imageFile.size > 5 * 1024 * 1024
+        )
+          throw new Error("Choose a JPG, PNG or WebP image up to 5 MB.");
+        const ext = (
+          {
+            "image/jpeg": "jpg",
+            "image/png": "png",
+            "image/webp": "webp",
+          } as Record<string, string>
+        )[imageFile.type];
+        const path = `${user.id}/${eventId}/${crypto.randomUUID()}.${ext}`;
+        const { error } = await supabase.storage
           .from("events")
-          .upload(path, imageFile, { upsert: true });
-        if (uploadError) {
-          // If the bucket doesn't exist or RLS blocks it, fallback gracefully
-          console.error("Image upload failed:", uploadError);
-          toast.error(
-            "Your image could not be uploaded. Please try another image or retry.",
+          .upload(path, imageFile, {
+            upsert: false,
+            contentType: imageFile.type,
+          });
+        if (error)
+          throw new Error(
+            "Your image couldn’t be uploaded. Your details are saved in this form; please retry.",
           );
-          setIsCreating(false);
-          return;
-        }
         imageUrl = supabase.storage.from("events").getPublicUrl(path)
           .data.publicUrl;
+        setRetainedImage(imageUrl);
+        setImageFile(null);
       }
-
-      const slug =
-        newEvent.title.toLowerCase().replace(/[^a-z0-9]+/g, "-") +
-        "-" +
-        Math.floor(Math.random() * 1000);
-
-      const { data, error } = await supabase
-        .from("events")
-        .insert({
-          title: newEvent.title,
-          slug,
-          category: newEvent.category.toLowerCase(),
-          category_label: newEvent.category,
-          date: newEvent.date,
-          time: newEvent.time,
-          venue: newEvent.venue,
-          city: newEvent.city,
-          description: newEvent.description,
-          capacity: Number(newEvent.capacity) || 0,
-          price: Number(newEvent.price) || 0,
-          image_url: imageUrl,
-          organizer_id: user.id,
-          created_by: user.id,
-          organizer_name: user.name,
-          venue_name: newEvent.venue,
-          starts_at: `${newEvent.date}T${newEvent.time}:00+02:00`,
-          status: "draft",
-        })
-        .select()
-        .single();
-
-      if (error) throw error;
-
-      toast.success("Draft saved. Submit it for review when it is ready.");
-      setSavedDraftId(data.id);
+      const value = parsed.data;
+      const payload = {
+        title: value.title,
+        category: value.category.toLowerCase(),
+        category_label: value.category,
+        date: value.date,
+        time: value.time,
+        venue: value.venue,
+        venue_name: value.venue,
+        city: value.city,
+        description: value.description,
+        capacity: value.capacity,
+        price: value.price,
+        image_url: imageUrl,
+        starts_at: `${value.date}T${value.time}:00+02:00`,
+        timezone: "Africa/Harare",
+      };
+      const result = editingId
+        ? await supabase
+            .from("events")
+            .update(payload)
+            .eq("id", editingId)
+            .eq("organizer_id", user.id)
+            .in("status", ["draft", "changes_requested"])
+            .select("id")
+            .single()
+        : await supabase
+            .from("events")
+            .insert({
+              ...payload,
+              id: eventId,
+              slug: `${
+                value.title
+                  .toLowerCase()
+                  .replace(/[^a-z0-9]+/g, "-")
+                  .replace(/^-|-$/g, "") || "event"
+              }-${eventId.slice(0, 8)}`,
+              organizer_id: user.id,
+              created_by: user.id,
+              organizer_name: user.name,
+              status: "draft",
+            })
+            .select("id")
+            .single();
+      if (result.error) {
+        setFormError(eventDraftError(result.error));
+        return;
+      }
+      setSavedDraftId(result.data.id);
+      toast.success("Draft saved. Submit it when you’re ready for review.");
+      setEditingId(result.data.id);
       router.refresh();
       void workspace.refetch();
-      setNewEvent({
-        title: "",
-        category: "Music",
-        date: "",
-        time: "",
-        venue: "",
-        city: "",
-        price: "",
-        capacity: "",
-        description: "",
-      });
-      setImageFile(null);
-    } catch (err: unknown) {
-      toast.error(
-        err instanceof Error ? err.message : "Failed to create event",
+    } catch (error) {
+      setFormError(
+        error instanceof Error ? error.message : eventDraftError(error),
       );
     } finally {
       busyRef.current = false;
       setIsCreating(false);
     }
   };
+  function editDraft(event: WorkspaceEvent) {
+    if (busyRef.current) return;
+    setEditingId(event.id);
+    draftIdRef.current = event.id;
+    setSavedDraftId(null);
+    setFormError("");
+    setRetainedImage(event.image_url ?? "");
+    setImageFile(null);
+    setFormKey((key) => key + 1);
+    setNewEvent({
+      title: event.title,
+      category: event.category_label ?? "Music",
+      date: event.date ?? "",
+      time: event.time?.slice(0, 5) ?? "",
+      venue: event.venue_name || event.venue || "",
+      city: event.city ?? "",
+      price: String(event.price ?? 0),
+      capacity: String(event.capacity ?? ""),
+      description: event.description ?? "",
+    });
+    setActiveTab("create");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+  function startNewDraft() {
+    if (busyRef.current) return;
+    setEditingId(null);
+    draftIdRef.current = null;
+    setSavedDraftId(null);
+    setRetainedImage("");
+    setImageFile(null);
+    setFormError("");
+    setFormKey((key) => key + 1);
+    setNewEvent({
+      title: "",
+      category: "Music",
+      date: "",
+      time: "",
+      venue: "",
+      city: "",
+      price: "",
+      capacity: "",
+      description: "",
+    });
+    setActiveTab("create");
+  }
 
   const submitDraft = async (draftId = savedDraftId) => {
     if (!draftId || busyRef.current) return;
@@ -185,7 +271,9 @@ export default function DashboardPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ eventId: draftId }),
       });
-      const body = await response.json();
+      const body = await response.json().catch(() => ({
+        error: "We couldn’t submit the event. Please retry.",
+      }));
       if (!response.ok)
         throw new Error(body.error || "Could not submit event.");
       toast.success(
@@ -194,6 +282,8 @@ export default function DashboardPage() {
           : "Event submitted; notification delivery is queued for retry.",
       );
       setSavedDraftId(null);
+      setEditingId(null);
+      draftIdRef.current = null;
       void workspace.refetch();
       setActiveTab("events");
     } catch (error) {
@@ -350,7 +440,21 @@ export default function DashboardPage() {
           {event.organizer_notes && (
             <p className={styles.reviewNote}>{event.organizer_notes}</p>
           )}
+          {event.review_notes && (
+            <p className={styles.reviewNote}>
+              <strong>Review feedback:</strong> {event.review_notes}
+            </p>
+          )}
           <div className={styles.eventActions}>
+            {["draft", "changes_requested"].includes(event.status) && (
+              <button
+                className={styles.secondary}
+                disabled={isCreating}
+                onClick={() => editDraft(event)}
+              >
+                Edit event <ArrowUpRight size={14} />
+              </button>
+            )}
             {event.status === "published" && (
               <Link
                 className={styles.secondary}
@@ -411,10 +515,7 @@ export default function DashboardPage() {
             : "Choose another status to see more of your events."}
         </p>
         {eventFilter === "all" ? (
-          <button
-            className={styles.primary}
-            onClick={() => setActiveTab("create")}
-          >
+          <button className={styles.primary} onClick={startNewDraft}>
             <Plus size={16} />
             Create your first event
           </button>
@@ -449,10 +550,7 @@ export default function DashboardPage() {
               <QrCode size={16} />
               Check in
             </Link>
-            <button
-              className={styles.primary}
-              onClick={() => setActiveTab("create")}
-            >
+            <button className={styles.primary} onClick={startNewDraft}>
               <Plus size={16} />
               Create event
             </button>
@@ -548,7 +646,14 @@ export default function DashboardPage() {
                   <div>
                     <ClipboardList size={19} />
                     <div>
-                      <strong>{summary.drafts} drafts</strong>
+                      <strong>
+                        {workspace.loading
+                          ? "…"
+                          : workspace.error
+                            ? "—"
+                            : summary.drafts}{" "}
+                        drafts
+                      </strong>
                       <p>
                         Build the event details before sending them for review.
                       </p>
@@ -557,7 +662,14 @@ export default function DashboardPage() {
                   <div>
                     <ShieldCheck size={19} />
                     <div>
-                      <strong>{summary.inReview} in review</strong>
+                      <strong>
+                        {workspace.loading
+                          ? "…"
+                          : workspace.error
+                            ? "—"
+                            : summary.inReview}{" "}
+                        in review
+                      </strong>
                       <p>
                         Publication follows approval from the Future Times team.
                       </p>
@@ -755,11 +867,24 @@ export default function DashboardPage() {
             <section className={styles.panel}>
               <div className={styles.panelHeading}>
                 <div>
-                  <h2>Make it an event.</h2>
+                  <h2>
+                    {editingId ? "Make it even better." : "Make it an event."}
+                  </h2>
                   <p>Save a draft, then submit it for review.</p>
                 </div>
               </div>
-              <form className={styles.form} onSubmit={handleCreateEvent}>
+              <form
+                key={formKey}
+                className={styles.form}
+                onSubmit={handleCreateEvent}
+                onChangeCapture={() => setSavedDraftId(null)}
+              >
+                {formError && (
+                  <div className={styles.error} role="alert">
+                    <AlertCircle size={18} />
+                    <p>{formError}</p>
+                  </div>
+                )}
                 <fieldset disabled={isCreating}>
                   <label>
                     Event name
@@ -791,6 +916,7 @@ export default function DashboardPage() {
                             "Choose a JPG, PNG or WebP image up to 5 MB.",
                           );
                           event.target.value = "";
+                          setImageFile(null);
                           return;
                         }
                         setImageFile(file);
@@ -889,6 +1015,7 @@ export default function DashboardPage() {
                         type="number"
                         min="0"
                         step="0.01"
+                        readOnly={inventoryConfigured}
                         value={newEvent.price}
                         onChange={(event) =>
                           setNewEvent({
@@ -906,6 +1033,7 @@ export default function DashboardPage() {
                         type="number"
                         min="1"
                         step="1"
+                        readOnly={inventoryConfigured}
                         value={newEvent.capacity}
                         onChange={(event) =>
                           setNewEvent({
@@ -918,6 +1046,12 @@ export default function DashboardPage() {
                       />
                     </label>
                   </div>
+                  {inventoryConfigured && (
+                    <p className={styles.reviewNote}>
+                      Ticket inventory is already configured. Contact the Future
+                      Times team to change price or capacity.
+                    </p>
+                  )}
                   <label>
                     About the event
                     <textarea
@@ -966,7 +1100,11 @@ export default function DashboardPage() {
                     disabled={isCreating}
                     className={styles.primary}
                   >
-                    {isCreating ? "Saving…" : "Save draft"}
+                    {isCreating
+                      ? "Saving…"
+                      : editingId
+                        ? "Save changes"
+                        : "Save draft"}
                     <ArrowRight size={16} />
                   </button>
                 </div>

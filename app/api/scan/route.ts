@@ -87,6 +87,9 @@ export async function POST(req: NextRequest) {
 
     // ── Verify scanner is authorised for this event ─────────
     // Check: is staff for this event OR is admin/super_admin
+    if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
+      return NextResponse.json({ error: 'Ticket verification is temporarily unavailable. Please ask the event administrator for help.' }, { status: 503 });
+    }
     const adminClient = getSupabaseAdminClient();
     const { data: profile, error: profileError } = await adminClient
       .from('profiles')

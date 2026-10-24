@@ -1,9 +1,15 @@
-'use client';
+"use client";
 
-import { useCallback, useEffect, useState } from 'react';
-import dynamic from 'next/dynamic';
-import { useRouter } from 'next/navigation';
+import { useCallback, useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
+import Link from "next/link";
+import styles from "@/components/workspace/workspace.module.css";
+import { useRouter } from "next/navigation";
 import {
+  ArrowUpRight,
+  CalendarDays,
+  MapPin,
+  Ticket,
   AlertCircle,
   CheckCircle2,
   Clock,
@@ -17,20 +23,27 @@ import {
   Wifi,
   WifiOff,
   XCircle,
-} from 'lucide-react';
-import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
-import type { ScanResult } from '@/components/scanner/CameraScanner';
+} from "lucide-react";
+import { getSupabaseBrowserClient } from "@/lib/supabase/browser";
+import type { ScanResult } from "@/components/scanner/CameraScanner";
 
 const supabase = getSupabaseBrowserClient();
 
-const CameraScanner = dynamic(() => import('@/components/scanner/CameraScanner'), {
-  ssr: false,
-  loading: () => (
-    <div className="h-72 flex items-center justify-center" role="status" aria-label="Loading camera scanner">
-      <div className="w-9 h-9 rounded-full border-4 border-[var(--accent)] border-t-transparent animate-spin" />
-    </div>
-  ),
-});
+const CameraScanner = dynamic(
+  () => import("@/components/scanner/CameraScanner"),
+  {
+    ssr: false,
+    loading: () => (
+      <div
+        className="h-72 flex items-center justify-center"
+        role="status"
+        aria-label="Loading camera scanner"
+      >
+        <div className="w-9 h-9 rounded-full border-4 border-[var(--accent)] border-t-transparent animate-spin" />
+      </div>
+    ),
+  },
+);
 
 interface EventInfo {
   id: string;
@@ -44,13 +57,14 @@ interface EventInfo {
 
 interface ScanLog {
   id: string;
-  result: ScanResult['result'];
+  result: ScanResult["result"];
   attendeeName?: string;
   ticketNumber?: string;
   time: Date;
 }
 
 interface CheckInStats {
+  eventId: string;
   totalIssued: number;
   totalCheckedIn: number;
 }
@@ -68,18 +82,18 @@ interface StaffAssignmentRow {
   } | null;
 }
 
-function scanResultLabel(result: ScanResult['result']) {
-  const labels: Record<ScanResult['result'], string> = {
-    valid_checked_in: 'Admitted',
-    already_checked_in: 'Already scanned',
-    not_found: 'Ticket not found',
-    wrong_event: 'Wrong event',
-    cancelled: 'Ticket cancelled',
-    revoked: 'Ticket revoked',
-    event_not_open: 'Check-in not open',
-    invalid_token: 'Invalid QR token',
-    invalid_status: 'Ticket is not valid',
-    error: 'System error',
+function scanResultLabel(result: ScanResult["result"]) {
+  const labels: Record<ScanResult["result"], string> = {
+    valid_checked_in: "Admitted",
+    already_checked_in: "Already scanned",
+    not_found: "Ticket not found",
+    wrong_event: "Wrong event",
+    cancelled: "Ticket cancelled",
+    revoked: "Ticket revoked",
+    event_not_open: "Check-in not open",
+    invalid_token: "Invalid QR token",
+    invalid_status: "Ticket is not valid",
+    error: "System error",
   };
   return labels[result];
 }
@@ -87,16 +101,24 @@ function scanResultLabel(result: ScanResult['result']) {
 export default function CheckInPage() {
   const router = useRouter();
   const [user, setUser] = useState<{ id: string; email: string } | null>(null);
-  const [profile, setProfile] = useState<{ display_name: string; role: string } | null>(null);
+  const [profile, setProfile] = useState<{
+    display_name: string;
+    role: string;
+  } | null>(null);
   const [assignedEvents, setAssignedEvents] = useState<EventInfo[]>([]);
   const [assignedEvent, setAssignedEvent] = useState<EventInfo | null>(null);
   const [gate, setGate] = useState<string | null>(null);
-  const [mode, setMode] = useState<'camera' | 'manual'>('camera');
-  const [manualInput, setManualInput] = useState('');
+  const [mode, setMode] = useState<"camera" | "manual">("camera");
+  const [manualInput, setManualInput] = useState("");
   const [manualLoading, setManualLoading] = useState(false);
   const [manualResult, setManualResult] = useState<ScanResult | null>(null);
   const [scanLogs, setScanLogs] = useState<ScanLog[]>([]);
-  const [stats, setStats] = useState<CheckInStats>({ totalIssued: 0, totalCheckedIn: 0 });
+  const [stats, setStats] = useState<CheckInStats | null>(null);
+  const [statsError, setStatsError] = useState("");
+  const [manualError, setManualError] = useState("");
+  const manualBusy = useRef(false);
+  const statsRequest = useRef(0);
+  const currentEvent = useRef<string | null>(null);
   const [isOnline, setIsOnline] = useState(true);
   const [loadingData, setLoadingData] = useState(true);
   const [setupError, setSetupError] = useState<string | null>(null);
@@ -110,14 +132,14 @@ export default function CheckInPage() {
         } = await supabase.auth.getUser();
 
         if (!authUser) {
-          router.replace('/login?next=/checkin');
+          router.replace("/login?next=/checkin");
           return;
         }
         if (cancelled) return;
 
-        setUser({ id: authUser.id, email: authUser.email ?? '' });
-        const { data: profileData, error: profileError } = await supabase
-          .rpc('get_my_profile');
+        setUser({ id: authUser.id, email: authUser.email ?? "" });
+        const { data: profileData, error: profileError } =
+          await supabase.rpc("get_my_profile");
         const userProfile = profileData as {
           id?: string;
           display_name?: string;
@@ -126,26 +148,28 @@ export default function CheckInPage() {
         } | null;
 
         if (
-          profileError
-          || !userProfile
-          || userProfile.id !== authUser.id
-          || userProfile.account_status !== 'active'
+          profileError ||
+          !userProfile ||
+          userProfile.id !== authUser.id ||
+          userProfile.account_status !== "active"
         ) {
           if (!cancelled) {
-            setSetupError('Your active staff profile could not be verified.');
+            setSetupError("Your active staff profile could not be verified.");
             setLoadingData(false);
           }
           return;
         }
         if (cancelled) return;
         setProfile({
-          display_name: userProfile.display_name || authUser.email || 'Event staff',
-          role: userProfile.role || 'attendee',
+          display_name:
+            userProfile.display_name || authUser.email || "Event staff",
+          role: userProfile.role || "attendee",
         });
 
-        const { data: staffRows } = await supabase
-          .from('event_staff')
-          .select(`
+        const { data: staffRows, error: assignmentError } = await supabase
+          .from("event_staff")
+          .select(
+            `
             gate,
             events (
               id,
@@ -156,13 +180,16 @@ export default function CheckInPage() {
               venue_name,
               status
             )
-          `)
-          .eq('user_id', authUser.id)
-          .eq('is_active', true)
-          .order('assigned_at', { ascending: false });
+          `,
+          )
+          .eq("user_id", authUser.id)
+          .eq("is_active", true)
+          .order("assigned_at", { ascending: false });
 
+        if (assignmentError) throw assignmentError;
         let event: EventInfo | null = null;
-        const staffAssignments = (staffRows ?? []) as unknown as StaffAssignmentRow[];
+        const staffAssignments = (staffRows ??
+          []) as unknown as StaffAssignmentRow[];
         let availableEvents: EventInfo[] = staffAssignments.flatMap((staff) => {
           if (!staff.events) return [];
           const assigned = staff.events as unknown as {
@@ -174,51 +201,73 @@ export default function CheckInPage() {
             venue_name: string | null;
             status: string;
           };
-          return [{
-            id: assigned.id,
-            slug: assigned.slug,
-            title: assigned.title,
-            starts_at: assigned.starts_at,
-            venue: assigned.venue_name ?? assigned.venue ?? '',
-            status: assigned.status,
-            gate: staff.gate,
-          }];
+          return [
+            {
+              id: assigned.id,
+              slug: assigned.slug,
+              title: assigned.title,
+              starts_at: assigned.starts_at,
+              venue: assigned.venue_name ?? assigned.venue ?? "",
+              status: assigned.status,
+              gate: staff.gate,
+            },
+          ];
         });
 
         if (availableEvents.length > 0) {
-          event = availableEvents.find(
-            assigned => assigned.slug === 'alick-macheso-peter-moyo-live',
-          ) ?? availableEvents[0];
-        } else if (['admin', 'super_admin'].includes(userProfile.role || '')) {
-          const { data: latestEvent } = await supabase
-            .from('events')
-            .select('id, slug, title, starts_at, venue, venue_name, status')
-            .in('status', ['published', 'sold_out'])
-            .order('starts_at', { ascending: false })
-            .limit(1)
-            .maybeSingle();
-
-          if (latestEvent) {
-            event = {
-              id: latestEvent.id,
-              slug: latestEvent.slug,
-              title: latestEvent.title,
-              starts_at: latestEvent.starts_at,
-              venue: latestEvent.venue_name ?? latestEvent.venue ?? '',
-              status: latestEvent.status,
-              gate: null,
-            };
-            availableEvents = [event];
+          event = availableEvents[0];
+        }
+        if (["admin", "super_admin"].includes(userProfile.role || "")) {
+          const adminEvents: EventInfo[] = [];
+          for (let from = 0; ; from += 200) {
+            const { data, error } = await supabase
+              .from("events")
+              .select("id,slug,title,starts_at,venue,venue_name,status")
+              .in("status", ["published", "sold_out"])
+              .order("starts_at", { ascending: false })
+              .order("id")
+              .range(from, from + 199);
+            if (error) throw error;
+            const rows = data ?? [];
+            adminEvents.push(
+              ...rows.map((row: StaffAssignmentRow["events"] & {}) => ({
+                id: row.id,
+                slug: row.slug,
+                title: row.title,
+                starts_at: row.starts_at,
+                venue: row.venue_name ?? row.venue ?? "",
+                status: row.status,
+                gate: null,
+              })),
+            );
+            if (rows.length < 200) break;
           }
+          availableEvents = [
+            ...new Map(
+              [...adminEvents, ...availableEvents].map((row) => [row.id, row]),
+            ).values(),
+          ];
+          event =
+            availableEvents.find((row) => row.id === event?.id) ??
+            availableEvents[0] ??
+            null;
         }
 
         if (!cancelled) {
           setAssignedEvents(availableEvents);
+          currentEvent.current = event?.id ?? null;
           setAssignedEvent(event);
           setGate(event?.gate ?? null);
           setLoadingData(false);
         }
-      })();
+      })().catch(() => {
+        if (!cancelled) {
+          setSetupError(
+            "We couldn’t load your event assignments. Please retry.",
+          );
+          setLoadingData(false);
+        }
+      });
     }, 0);
 
     return () => {
@@ -230,31 +279,48 @@ export default function CheckInPage() {
   useEffect(() => {
     const updateOnlineState = () => setIsOnline(navigator.onLine);
     updateOnlineState();
-    window.addEventListener('online', updateOnlineState);
-    window.addEventListener('offline', updateOnlineState);
+    window.addEventListener("online", updateOnlineState);
+    window.addEventListener("offline", updateOnlineState);
     return () => {
-      window.removeEventListener('online', updateOnlineState);
-      window.removeEventListener('offline', updateOnlineState);
+      window.removeEventListener("online", updateOnlineState);
+      window.removeEventListener("offline", updateOnlineState);
     };
   }, []);
 
   const fetchStats = useCallback(async (eventId: string) => {
-    const { data, error } = await supabase.rpc('get_checkin_stats', {
-      p_event_id: eventId,
-    });
-    if (error || !data || typeof data !== 'object') return;
-
-    const result = data as {
-      result?: string;
-      total_issued?: number;
-      total_checked_in?: number;
-    };
-    if (result.result !== 'success') return;
-
-    setStats({
-      totalIssued: Math.max(Number(result.total_issued) || 0, 0),
-      totalCheckedIn: Math.max(Number(result.total_checked_in) || 0, 0),
-    });
+    const revision = ++statsRequest.current;
+    try {
+      const { data, error } = await supabase.rpc("get_checkin_stats", {
+        p_event_id: eventId,
+      });
+      if (error || !data || typeof data !== "object")
+        throw Error("stats unavailable");
+      const result = data as {
+        result?: string;
+        total_issued?: number;
+        total_checked_in?: number;
+      };
+      if (
+        result.result !== "success" ||
+        !Number.isFinite(Number(result.total_issued)) ||
+        !Number.isFinite(Number(result.total_checked_in))
+      )
+        throw Error("stats unavailable");
+      if (revision !== statsRequest.current) return;
+      setStats({
+        eventId,
+        totalIssued: Math.max(Number(result.total_issued), 0),
+        totalCheckedIn: Math.max(Number(result.total_checked_in), 0),
+      });
+      setStatsError("");
+    } catch {
+      if (revision === statsRequest.current) {
+        setStats(null);
+        setStatsError(
+          "Check-in counts couldn’t be refreshed. Retry to see the latest totals.",
+        );
+      }
+    }
   }, []);
 
   useEffect(() => {
@@ -275,325 +341,500 @@ export default function CheckInPage() {
 
   const assignedEventId = assignedEvent?.id;
 
-  const handleScanResult = useCallback((result: ScanResult) => {
-    setScanLogs(current => [{
-      id: crypto.randomUUID(),
-      result: result.result,
-      attendeeName: result.attendeeName,
-      ticketNumber: result.ticketNumber,
-      time: new Date(),
-    }, ...current].slice(0, 20));
+  const handleScanResult = useCallback(
+    (result: ScanResult) => {
+      if (currentEvent.current !== assignedEventId) return;
+      setScanLogs((current) =>
+        [
+          {
+            id: crypto.randomUUID(),
+            result: result.result,
+            attendeeName: result.attendeeName,
+            ticketNumber: result.ticketNumber,
+            time: new Date(),
+          },
+          ...current,
+        ].slice(0, 20),
+      );
 
-    if (result.result === 'valid_checked_in' && assignedEventId) {
-      void fetchStats(assignedEventId);
-    }
-  }, [assignedEventId, fetchStats]);
+      if (result.result === "valid_checked_in" && assignedEventId) {
+        void fetchStats(assignedEventId);
+      }
+    },
+    [assignedEventId, fetchStats],
+  );
 
   const handleManualScan = async () => {
-    if (!manualInput.trim() || !assignedEvent || !isOnline) return;
+    if (
+      !manualInput.trim() ||
+      !assignedEvent ||
+      !isOnline ||
+      manualBusy.current ||
+      !["published", "sold_out"].includes(assignedEvent.status)
+    )
+      return;
+    manualBusy.current = true;
+    setManualError("");
     setManualLoading(true);
     setManualResult(null);
 
     try {
-      const response = await fetch('/api/scan', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+      const response = await fetch("/api/scan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           qrToken: manualInput.trim(),
           eventId: assignedEvent.id,
           gate,
         }),
       });
-      const result = await response.json() as ScanResult & { error?: string };
+      const result = (await response.json()) as ScanResult & { error?: string };
+      if (!response.ok)
+        setManualError(
+          result.error || "We couldn’t verify this ticket. Please retry.",
+        );
       const finalResult: ScanResult = response.ok
         ? result
-        : { result: 'error' };
+        : { result: "error" };
       setManualResult(finalResult);
       handleScanResult(finalResult);
-      if (finalResult.result === 'valid_checked_in') setManualInput('');
+      if (finalResult.result === "valid_checked_in") setManualInput("");
     } catch {
-      const failure: ScanResult = { result: 'error' };
+      const failure: ScanResult = { result: "error" };
       setManualResult(failure);
       handleScanResult(failure);
     } finally {
+      manualBusy.current = false;
       setManualLoading(false);
     }
   };
 
   const handleLogout = async () => {
     await supabase.auth.signOut();
-    router.replace('/login');
+    router.replace("/login");
   };
 
-  if (loadingData) {
+  if (loadingData)
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="w-9 h-9 rounded-full border-4 border-[var(--accent)] border-t-transparent animate-spin" role="status" aria-label="Loading check-in assignment" />
+      <div className={styles.page}>
+        <div className={`container ${styles.content}`}>
+          <section className={styles.empty} role="status">
+            <QrCode size={32} />
+            <p>Getting your check-in workspace ready…</p>
+          </section>
+        </div>
       </div>
     );
-  }
-
-  const percentage = stats.totalIssued > 0
-    ? Math.round((stats.totalCheckedIn / stats.totalIssued) * 100)
-    : 0;
-
+  const currentStats = stats?.eventId === assignedEvent?.id ? stats : null;
+  const percentage =
+    currentStats && currentStats.totalIssued > 0
+      ? Math.round(
+          (currentStats.totalCheckedIn / currentStats.totalIssued) * 100,
+        )
+      : 0;
+  const eventOpen =
+    !!assignedEvent && ["published", "sold_out"].includes(assignedEvent.status);
   return (
-    <div className="min-h-screen page-offset bg-[var(--bg-secondary)] pb-10">
-      <div className="max-w-lg mx-auto px-4 pt-6 space-y-4">
-        <header className="flex items-center justify-between gap-4">
+    <div className={styles.page}>
+      <div className={`container ${styles.content}`}>
+        <header className={styles.heading}>
           <div>
-            <p className="section-label">Live entry control</p>
-            <h1 className="font-display text-2xl sm:text-3xl font-black text-[var(--text)]">
-              Check in
+            <span className="ft-eyebrow">FUTURE TIMES AT THE GATE</span>
+            <h1>
+              Great nights. <span>Smooth arrivals.</span>
             </h1>
-            <div className="flex items-center gap-2 mt-1 text-xs">
-              {isOnline ? (
-                <>
-                  <Wifi size={13} className="text-emerald-500" aria-hidden />
-                  <span className="text-emerald-600 dark:text-emerald-300">Online · ready to verify</span>
-                </>
-              ) : (
-                <>
-                  <WifiOff size={13} className="text-red-500" aria-hidden />
-                  <span className="font-bold text-red-500">Offline — admissions disabled</span>
-                </>
-              )}
-            </div>
+            <p>Choose your event, scan a ticket and welcome your guests.</p>
           </div>
-          <button
-            type="button"
-            onClick={() => void handleLogout()}
-            className="btn btn-sm btn-outline px-3"
-            aria-label="Sign out of scanner"
-          >
-            <LogOut size={16} aria-hidden />
-          </button>
+          <div className={styles.actions}>
+            <span
+              className={styles.badge}
+              data-tone={isOnline ? "success" : "warning"}
+            >
+              {isOnline ? <Wifi size={14} /> : <WifiOff size={14} />}{" "}
+              {isOnline ? "Connected" : "Offline"}
+            </span>
+            <Link href="/dashboard" className={styles.secondary}>
+              Organiser workspace <ArrowUpRight size={16} />
+            </Link>
+          </div>
         </header>
-
-        {setupError && (
-          <div className="card rounded-2xl p-4 border-red-500/30" role="alert">
-            <div className="flex gap-3">
-              <AlertCircle size={19} className="text-red-500 shrink-0" aria-hidden />
-              <p className="text-sm text-red-600 dark:text-red-300">{setupError}</p>
-            </div>
+        {!isOnline && (
+          <div className={styles.error} role="alert">
+            <WifiOff size={18} />
+            <p>
+              Reconnect to verify tickets. Admissions are paused while you’re
+              offline.
+            </p>
           </div>
         )}
-
-        {assignedEvent ? (
-          <section className="card rounded-3xl p-5" aria-labelledby="assigned-event-heading">
-            {assignedEvents.length > 1 && (
-              <label className="block mb-4 text-sm font-semibold text-[var(--text)]">
-                Scan for event
-                <select
-                  value={assignedEvent.id}
-                  onChange={(changeEvent) => {
-                    const nextEvent = assignedEvents.find(
-                      event => event.id === changeEvent.target.value,
-                    );
-                    if (!nextEvent) return;
-                    setAssignedEvent(nextEvent);
-                    setGate(nextEvent.gate);
-                    setManualResult(null);
-                    setScanLogs([]);
-                  }}
-                  className="input w-full mt-2"
-                >
-                  {assignedEvents.map(event => (
-                    <option key={event.id} value={event.id}>
-                      {event.title}{event.gate ? ` — ${event.gate}` : ''}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <p className="text-xs uppercase tracking-wider text-[var(--text-muted)]">Assigned event</p>
-                <h2 id="assigned-event-heading" className="font-bold text-[var(--text)] mt-1">
-                  {assignedEvent.title}
-                </h2>
-                <p className="text-sm text-[var(--text-muted)] mt-1">
-                  {assignedEvent.venue || 'Venue to be announced'}
-                  {gate ? ` · ${gate}` : ''}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => void fetchStats(assignedEvent.id)}
-                className="w-11 h-11 rounded-full border border-[var(--border)] flex items-center justify-center"
-                aria-label="Refresh check-in counts"
-              >
-                <RefreshCw size={16} aria-hidden />
-              </button>
-            </div>
-
-            <div className="mt-4">
-              <div className="flex justify-between text-xs mb-2">
-                <span className="text-[var(--text-muted)]">Checked in</span>
-                <span className="font-bold text-[var(--text)]">
-                  {stats.totalCheckedIn} / {stats.totalIssued} ({percentage}%)
-                </span>
-              </div>
-              <div className="h-2.5 rounded-full bg-[var(--bg-tertiary)] overflow-hidden">
-                <div
-                  className="h-full rounded-full transition-[width] duration-500"
-                  style={{ width: `${Math.min(percentage, 100)}%`, background: 'var(--accent)' }}
-                />
-              </div>
-            </div>
+        {setupError && (
+          <div className={styles.error} role="alert">
+            <AlertCircle size={18} />
+            <p>{setupError}</p>
+            <button
+              className={styles.secondary}
+              onClick={() => window.location.reload()}
+            >
+              Try again
+            </button>
+          </div>
+        )}
+        {!assignedEvent ? (
+          <section className={styles.empty}>
+            <ShieldCheck size={32} />
+            <h2>No event assigned yet.</h2>
+            <p>
+              An administrator can assign your account to an event and gate.
+              Refresh this page once your assignment is ready.
+            </p>
+            <button
+              className={styles.secondary}
+              onClick={() => window.location.reload()}
+            >
+              <RefreshCw size={16} />
+              Refresh assignments
+            </button>
           </section>
         ) : (
-          <div className="card rounded-3xl p-5 border-amber-500/30" role="alert">
-            <div className="flex gap-3">
-              <AlertCircle size={19} className="text-amber-500 shrink-0" aria-hidden />
-              <div>
-                <p className="font-bold text-[var(--text)]">No active event assignment</p>
-                <p className="text-sm text-[var(--text-muted)] mt-1">
-                  Ask an administrator to assign your account to the event and gate.
-                </p>
+          <>
+            <section
+              className={styles.panel}
+              style={{ marginBottom: 24 }}
+              aria-labelledby="assigned-event-heading"
+            >
+              {assignedEvents.length > 1 && (
+                <label className={styles.eventSelect}>
+                  Check in for
+                  <select
+                    value={assignedEvent.id}
+                    disabled={manualLoading}
+                    onChange={(e) => {
+                      const next = assignedEvents.find(
+                        (event) => event.id === e.target.value,
+                      );
+                      if (!next) return;
+                      currentEvent.current = next.id;
+                      statsRequest.current++;
+                      setAssignedEvent(next);
+                      setGate(next.gate);
+                      setManualInput("");
+                      setManualResult(null);
+                      setScanLogs([]);
+                      setStats(null);
+                      setStatsError("");
+                    }}
+                  >
+                    {assignedEvents.map((event) => (
+                      <option key={event.id} value={event.id}>
+                        {event.title}
+                        {event.gate ? ` · ${event.gate}` : ""}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              <div className={styles.panelHeading}>
+                <div>
+                  <span className="ft-eyebrow">YOUR EVENT</span>
+                  <h2
+                    id="assigned-event-heading"
+                    className={styles.eventTitle}
+                    style={{ marginTop: 8 }}
+                  >
+                    {assignedEvent.title}
+                  </h2>
+                  <div className={styles.meta}>
+                    <span>
+                      <MapPin size={14} />
+                      {assignedEvent.venue || "Venue to be confirmed"}
+                    </span>
+                    {assignedEvent.starts_at && (
+                      <span>
+                        <CalendarDays size={14} />
+                        {new Date(assignedEvent.starts_at).toLocaleString(
+                          "en-GB",
+                          {
+                            timeZone: "Africa/Harare",
+                            day: "numeric",
+                            month: "short",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          },
+                        )}{" "}
+                        CAT
+                      </span>
+                    )}
+                    {gate && (
+                      <span>
+                        <ShieldCheck size={14} />
+                        {gate}
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <button
+                  className={styles.secondary}
+                  onClick={() => void fetchStats(assignedEvent.id)}
+                  aria-label="Refresh check-in counts"
+                >
+                  <RefreshCw size={16} />
+                </button>
               </div>
-            </div>
-          </div>
-        )}
-
-        <div className="grid grid-cols-2 gap-2" role="group" aria-label="Scanner input mode">
-          <button
-            type="button"
-            onClick={() => setMode('camera')}
-            className={`btn btn-md ${mode === 'camera' ? 'btn-primary' : 'btn-outline'}`}
-            aria-pressed={mode === 'camera'}
-          >
-            <QrCode size={16} aria-hidden />
-            Camera
-          </button>
-          <button
-            type="button"
-            onClick={() => setMode('manual')}
-            className={`btn btn-md ${mode === 'manual' ? 'btn-primary' : 'btn-outline'}`}
-            aria-pressed={mode === 'manual'}
-          >
-            <Keyboard size={16} aria-hidden />
-            Handheld input
-          </button>
-        </div>
-
-        {mode === 'camera' && assignedEvent && (
-          <section className="card rounded-3xl p-4 sm:p-5" aria-label="Camera ticket scanner">
-            <CameraScanner
-              eventId={assignedEvent.id}
-              gate={gate ?? undefined}
-              onScanComplete={handleScanResult}
-            />
-          </section>
-        )}
-
-        {mode === 'manual' && (
-          <section className="card rounded-3xl p-5 space-y-4" aria-labelledby="manual-scan-heading">
-            <div>
-              <h2 id="manual-scan-heading" className="font-bold text-[var(--text)]">
-                Handheld scanner input
-              </h2>
-              <p className="text-sm text-[var(--text-muted)] mt-1">
-                Use a USB/Bluetooth QR scanner that types the encoded token. Ticket numbers are not QR credentials.
-              </p>
-            </div>
-            <div className="flex gap-2">
-              <input
-                type="password"
-                value={manualInput}
-                onChange={event => setManualInput(event.target.value)}
-                onKeyDown={event => {
-                  if (event.key === 'Enter') void handleManualScan();
-                }}
-                placeholder="Scan QR token"
-                autoComplete="off"
-                className="input flex-1 min-w-0 font-mono"
-                aria-label="Raw QR scanner token"
-              />
-              <button
-                type="button"
-                onClick={() => void handleManualScan()}
-                disabled={!manualInput.trim() || manualLoading || !assignedEvent || !isOnline}
-                className="btn btn-md btn-primary px-4"
-                aria-label="Verify scanned token"
-              >
-                {manualLoading
-                  ? <RefreshCw size={16} className="animate-spin" aria-hidden />
-                  : <Search size={16} aria-hidden />}
-              </button>
-            </div>
-
-            {manualResult && (
               <div
-                className={`rounded-2xl border p-4 ${
-                  manualResult.result === 'valid_checked_in'
-                    ? 'border-emerald-500/30 bg-emerald-500/10'
-                    : manualResult.result === 'already_checked_in'
-                      ? 'border-amber-500/30 bg-amber-500/10'
-                      : 'border-red-500/30 bg-red-500/10'
-                }`}
-                role="status"
-                aria-live="assertive"
+                className={styles.progress}
+                role="progressbar"
+                aria-label="Guests checked in"
+                aria-valuenow={
+                  currentStats ? Math.min(percentage, 100) : undefined
+                }
+                aria-valuemin={0}
+                aria-valuemax={100}
               >
-                <p className="font-bold text-[var(--text)]">{scanResultLabel(manualResult.result)}</p>
-                {manualResult.attendeeName && (
-                  <p className="text-sm text-[var(--text)] mt-1">{manualResult.attendeeName}</p>
-                )}
-                {manualResult.ticketNumber && (
-                  <p className="font-mono text-xs text-[var(--text-muted)] mt-1">
-                    {manualResult.ticketNumber}
-                  </p>
-                )}
+                <div style={{ width: `${Math.min(percentage, 100)}%` }} />
+              </div>
+            </section>
+            <div className={styles.stats}>
+              {[
+                {
+                  label: "Admissions",
+                  value: currentStats?.totalIssued,
+                  icon: Ticket,
+                  detail: "Tickets issued for this event",
+                },
+                {
+                  label: "Checked in",
+                  value: currentStats?.totalCheckedIn,
+                  icon: CheckCircle2,
+                  detail: "Guests welcomed at the gate",
+                },
+                {
+                  label: "Still to arrive",
+                  value: currentStats
+                    ? Math.max(
+                        0,
+                        currentStats.totalIssued - currentStats.totalCheckedIn,
+                      )
+                    : undefined,
+                  icon: Clock,
+                  detail: "Issued tickets awaiting check-in",
+                },
+              ].map(({ label, value, icon: Icon, detail }) => (
+                <section className={styles.stat} key={label}>
+                  <div>
+                    {label}
+                    <Icon size={18} />
+                  </div>
+                  <strong>
+                    {value === undefined
+                      ? statsError
+                        ? "—"
+                        : "…"
+                      : value.toLocaleString()}
+                  </strong>
+                  <small>{detail}</small>
+                </section>
+              ))}
+            </div>
+            {statsError && (
+              <div className={styles.error} role="alert">
+                <AlertCircle size={18} />
+                <p>{statsError}</p>
               </div>
             )}
-          </section>
-        )}
-
-        <section className="card rounded-3xl p-0 overflow-hidden" aria-labelledby="recent-scans-heading">
-          <div className="px-5 py-4 border-b border-[var(--border)] flex items-center justify-between">
-            <h2 id="recent-scans-heading" className="font-bold text-[var(--text)]">
-              <Clock size={15} className="inline mr-2" aria-hidden />
-              Recent scans
-            </h2>
-            <span className="text-xs text-[var(--text-muted)]">{scanLogs.length} this session</span>
-          </div>
-          <div className="divide-y divide-[var(--border)]">
-            {scanLogs.length === 0 ? (
-              <p className="px-5 py-8 text-center text-sm text-[var(--text-muted)]">
-                No tickets scanned in this session.
-              </p>
-            ) : scanLogs.map(log => (
-              <div key={log.id} className="px-5 py-3.5 flex items-center gap-3">
-                {log.result === 'valid_checked_in'
-                  ? <CheckCircle2 size={17} className="text-emerald-500 shrink-0" aria-hidden />
-                  : log.result === 'already_checked_in'
-                    ? <AlertCircle size={17} className="text-amber-500 shrink-0" aria-hidden />
-                    : <XCircle size={17} className="text-red-500 shrink-0" aria-hidden />}
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold text-[var(--text)] truncate">
-                    {log.attendeeName ?? scanResultLabel(log.result)}
+            {!eventOpen && (
+              <div className={styles.notice}>
+                <AlertCircle size={18} />
+                <p>
+                  Check-in is paused for this event’s current status. Admissions
+                  open when the event is published.
+                </p>
+              </div>
+            )}
+            <div className={styles.grid}>
+              <section className={styles.panel} aria-label="Verify tickets">
+                <div className={styles.panelHeading}>
+                  <div>
+                    <h2>One scan. A warm welcome.</h2>
+                    <p>Use your camera or a connected QR scanner.</p>
+                  </div>
+                  <QrCode size={24} />
+                </div>
+                <nav
+                  className={styles.tabs}
+                  aria-label="Scanner input mode"
+                  style={{ marginBottom: 24 }}
+                >
+                  <button
+                    onClick={() => setMode("camera")}
+                    aria-pressed={mode === "camera"}
+                  >
+                    <QrCode size={16} className="inline" /> Camera
+                  </button>
+                  <button
+                    onClick={() => setMode("manual")}
+                    aria-pressed={mode === "manual"}
+                  >
+                    <Keyboard size={16} className="inline" /> Handheld input
+                  </button>
+                </nav>
+                {mode === "camera" && eventOpen ? (
+                  <CameraScanner
+                    key={`${assignedEvent.id}:${gate ?? ""}`}
+                    eventId={assignedEvent.id}
+                    gate={gate ?? undefined}
+                    onScanComplete={handleScanResult}
+                  />
+                ) : mode === "camera" ? (
+                  <p className={styles.muted}>
+                    The camera will be available when check-in opens.
                   </p>
-                  {log.ticketNumber && (
-                    <p className="font-mono text-xs text-[var(--text-muted)]">{log.ticketNumber}</p>
+                ) : (
+                  <div>
+                    <h3 style={{ fontWeight: 600, marginBottom: 8 }}>
+                      Scan with a connected reader
+                    </h3>
+                    <p className={styles.muted} style={{ marginBottom: 20 }}>
+                      Connect a USB or Bluetooth QR scanner, select the field
+                      below and scan the ticket’s QR code.
+                    </p>
+                    <form
+                      className={styles.entry}
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        void handleManualScan();
+                      }}
+                    >
+                      <label className="sr-only" htmlFor="qr-token">
+                        QR scanner token
+                      </label>
+                      <input
+                        id="qr-token"
+                        type="password"
+                        value={manualInput}
+                        onChange={(e) => setManualInput(e.target.value)}
+                        placeholder="Ready for a QR scan"
+                        autoComplete="off"
+                        maxLength={256}
+                        disabled={manualLoading || !eventOpen || !isOnline}
+                      />
+                      <button
+                        type="submit"
+                        className={styles.primary}
+                        disabled={
+                          !manualInput.trim() ||
+                          manualLoading ||
+                          !eventOpen ||
+                          !isOnline
+                        }
+                      >
+                        {manualLoading ? (
+                          <RefreshCw size={16} />
+                        ) : (
+                          <Search size={16} />
+                        )}{" "}
+                        {manualLoading ? "Verifying…" : "Verify ticket"}
+                      </button>
+                    </form>
+                    <p
+                      className={styles.muted}
+                      style={{ fontSize: 12, marginTop: 12 }}
+                    >
+                      Use the ticket QR code. A ticket number alone cannot grant
+                      entry.
+                    </p>
+                    {manualResult && (
+                      <div
+                        className={styles.result}
+                        data-result={manualResult.result}
+                        role="status"
+                        aria-live="assertive"
+                      >
+                        <strong>{scanResultLabel(manualResult.result)}</strong>
+                        {manualResult.attendeeName && (
+                          <p>{manualResult.attendeeName}</p>
+                        )}
+                        {manualResult.ticketNumber && (
+                          <p>{manualResult.ticketNumber}</p>
+                        )}
+                        {manualError && <p>{manualError}</p>}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </section>
+              <section
+                className={styles.panel}
+                aria-labelledby="recent-scans-heading"
+              >
+                <div className={styles.panelHeading}>
+                  <div>
+                    <h2 id="recent-scans-heading">At the gate.</h2>
+                    <p>{scanLogs.length} recent scans in this session</p>
+                  </div>
+                  <Clock size={20} />
+                </div>
+                <div className={styles.log}>
+                  {!scanLogs.length ? (
+                    <div
+                      className={styles.empty}
+                      style={{ border: 0, padding: "32px 8px" }}
+                    >
+                      <Ticket size={28} />
+                      <h3>Your first guest is next.</h3>
+                      <p>
+                        Scan results will appear here as you welcome people in.
+                      </p>
+                    </div>
+                  ) : (
+                    scanLogs.map((log) => (
+                      <div
+                        className={styles.logRow}
+                        key={log.id}
+                        data-result={log.result}
+                      >
+                        {log.result === "valid_checked_in" ? (
+                          <CheckCircle2 size={18} />
+                        ) : log.result === "already_checked_in" ? (
+                          <AlertCircle size={18} />
+                        ) : (
+                          <XCircle size={18} />
+                        )}
+                        <div>
+                          <strong>{scanResultLabel(log.result)}</strong>
+                          {log.attendeeName && <p>{log.attendeeName}</p>}
+                          {log.ticketNumber && <p>{log.ticketNumber}</p>}
+                        </div>
+                        <time dateTime={log.time.toISOString()}>
+                          {log.time.toLocaleTimeString("en-GB", {
+                            timeZone: "Africa/Harare",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                        </time>
+                      </div>
+                    ))
                   )}
                 </div>
-                <time className="text-xs text-[var(--text-muted)] tabular-nums">
-                  {log.time.toLocaleTimeString('en-ZW', { hour: '2-digit', minute: '2-digit' })}
-                </time>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        <footer className="text-center text-xs text-[var(--text-muted)] space-y-1">
-          <p className="inline-flex items-center gap-1.5">
-            <User size={11} aria-hidden />
-            {profile?.display_name || user?.email}
-          </p>
-          <p className="inline-flex items-center gap-1.5">
-            <ShieldCheck size={11} aria-hidden />
-            Every admission is confirmed online and recorded once.
-          </p>
+              </section>
+            </div>
+          </>
+        )}
+        <footer className={styles.session}>
+          <span>
+            <User size={14} />
+            {profile?.display_name || user?.email || "Event staff"}
+          </span>
+          <span>
+            <ShieldCheck size={14} />
+            Each admission is verified online.
+          </span>
+          <button
+            className={styles.secondary}
+            onClick={() => void handleLogout()}
+          >
+            <LogOut size={14} />
+            Sign out
+          </button>
         </footer>
       </div>
     </div>

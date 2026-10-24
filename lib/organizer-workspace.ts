@@ -1,4 +1,7 @@
 export interface WorkspaceEvent {
+  category_label?: string;
+  price?: number | string | null;
+  review_notes?: string | null;
   id: string;
   title: string;
   slug: string | null;
