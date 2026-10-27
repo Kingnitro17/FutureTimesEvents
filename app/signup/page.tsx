@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { motion } from "framer-motion";
+import { ONBOARDING_PENDING_KEY } from "@/lib/discovery-preferences";
 import { safeAccountPath } from "@/lib/account-validation";
 import { useAuth } from "@/lib/auth-context";
 import {
@@ -41,7 +42,7 @@ function SignupContent() {
   useEffect(() => {
     if (!authLoading && user && pathname === "/signup") {
       const redirectTo = safeAccountPath(searchParams?.get("next"));
-      router.replace(redirectTo);
+      router.replace("/welcome?next=" + encodeURIComponent(redirectTo));
       return;
     }
   }, [user, authLoading, pathname, router, searchParams]);
@@ -65,6 +66,14 @@ function SignupContent() {
       }
       setIsLoading(false);
     } else {
+      try {
+        localStorage.setItem(
+          ONBOARDING_PENDING_KEY,
+          safeAccountPath(searchParams?.get("next")),
+        );
+      } catch {
+        /* Onboarding remains available without persistence. */
+      }
       setConfirmationSent(true);
       setIsLoading(false);
     }
@@ -92,7 +101,27 @@ function SignupContent() {
             If your email needs confirmation, follow the link we sent to finish
             setting up your account.
           </p>
-          <Link className="btn btn-primary" href="/login">
+          <Link
+            className="btn btn-outline"
+            href={
+              "/welcome?next=" +
+              encodeURIComponent(safeAccountPath(searchParams?.get("next")))
+            }
+          >
+            Choose your interests while you verify
+          </Link>
+          <Link
+            className="btn btn-primary"
+            href={
+              "/login?next=" +
+              encodeURIComponent(
+                "/welcome?next=" +
+                  encodeURIComponent(
+                    safeAccountPath(searchParams?.get("next")),
+                  ),
+              )
+            }
+          >
             Back to sign in
           </Link>
         </div>

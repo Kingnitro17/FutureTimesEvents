@@ -1,22 +1,29 @@
 "use client";
 
-import EventDirections from '@/components/events/EventDirections';
-import EventLike from '@/components/events/EventLike';
+import EventDirections from "@/components/events/EventDirections";
+import EventLike from "@/components/events/EventLike";
+import FollowOrganizer from "@/components/events/FollowOrganizer";
+import EventExtras from "@/components/events/EventExtras";
+import EventVenueMap from "@/components/events/EventVenueMap";
 import { useEffect, useState } from "react";
+import SaveEventButton from "@/components/events/EventSave";
+import { eventBookingState, eventCalendar } from "@/lib/event-detail";
+import styles from "./event-detail.module.css";
 import Image from "next/image";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import {
   ArrowLeft,
+  ArrowUpRight,
   CalendarDays,
+  CalendarPlus,
   CheckCircle2,
   ChevronDown,
-  Clock3,
   MapPin,
-  Navigation,
+  Mail,
   Share2,
+  ShieldCheck,
   Ticket,
-  Users,
 } from "lucide-react";
 import TicketClaimForm, {
   type ClaimableTicketType,
@@ -69,6 +76,7 @@ interface EventData {
   time: string | null;
   end_time: string | null;
   starts_at: string;
+  ends_at: string | null;
   doors_open_at: string | null;
   timezone: string;
   venue_name: string;
@@ -121,21 +129,13 @@ interface BookingPanelProps {
   dateTimeRange: string;
   claimedTickets: ClaimedTicketReference[];
   claimRequiresQrReissue: boolean;
+  closedLabel?: string;
+  closedDetail?: string;
   onSuccess: (
     tickets: TicketClaimReference[],
     options: { requiresQrReissue: boolean; ticketTypeId?: string },
   ) => void;
 }
-
-const GRAD_MAP: Record<string, string> = {
-  music: "var(--grad-primary)",
-  tech: "var(--grad-electric)",
-  art: "var(--grad-cosmic)",
-  food: "var(--grad-fire)",
-  wellness: "var(--grad-emerald)",
-  sports: "var(--grad-ocean)",
-  lounge: "var(--grad-primary)",
-};
 
 function formatPrice(value: number): string {
   if (value === 0) return "Free";
@@ -267,7 +267,7 @@ function normalizeEventData(value: unknown): EventData | null {
   const date = raw.date ?? (raw.starts_at ? raw.starts_at.slice(0, 10) : null);
   const time = raw.time ?? null;
   const startsAt =
-    raw.starts_at || (date ? `${date}T${time || "00:00:00"}` : "");
+    raw.starts_at || (date ? `${date}T${time || "00:00:00"}+02:00` : "");
 
   const ticketTypes = Array.isArray(raw.ticket_types)
     ? raw.ticket_types
@@ -289,6 +289,7 @@ function normalizeEventData(value: unknown): EventData | null {
     time,
     end_time: raw.end_time ?? null,
     starts_at: startsAt,
+    ends_at: raw.ends_at ?? null,
     doors_open_at: raw.doors_open_at ?? null,
     timezone: raw.timezone ?? "Africa/Harare",
     venue_name: venueName,
@@ -396,125 +397,85 @@ function BookingPanel({
   claimedTickets,
   claimRequiresQrReissue,
   onSuccess,
+  closedLabel,
+  closedDetail,
 }: BookingPanelProps) {
   return (
-    <div
-      className="rounded-[var(--r-3xl)] border border-[var(--border)] bg-[var(--bg-card)] shadow-[var(--shadow-card)]"
-      style={{ padding: "clamp(1.25rem, 4vw, 2rem)", boxSizing: "border-box" }}
-    >
-      {isCompleted ? (
-        <div className="py-6 text-center" role="status">
+    <section className={styles.panel} aria-labelledby="booking-panel-title">
+      <div className={styles.bookingTitle}>
+        <h2 id="booking-panel-title">Your next good time.</h2>
+        <Ticket size={22} aria-hidden />
+      </div>
+      {claimedTickets.length > 0 ? (
+        <div role="status" aria-live="polite">
           <CheckCircle2
-            className="mx-auto text-[var(--accent)]"
-            size={36}
-            aria-hidden="true"
+            size={32}
+            style={{ color: "var(--accent)", marginBottom: 16 }}
+            aria-hidden
           />
-          <h2 className="mt-3 text-xl font-bold text-[var(--text)]">
-            Event completed
-          </h2>
-          <p className="mt-2 text-sm text-[var(--text-muted)]">
-            Ticket reservations are closed.
+          <h3>
+            {claimRequiresQrReissue
+              ? "Already reserved."
+              : "You’re on the list."}
+          </h3>
+          <p className={styles.muted} style={{ margin: "12px 0 20px" }}>
+            {claimRequiresQrReissue
+              ? "Open your wallet to recover the secure QR for your booking."
+              : `${claimedTickets.length} ${claimedTickets.length === 1 ? "ticket is" : "tickets are"} ready. Keep your QR handy for the gate.`}
           </p>
-        </div>
-      ) : isSoldOut ? (
-        <div className="py-6 text-center" role="status">
-          <Ticket
-            className="mx-auto text-[var(--text-muted)]"
-            size={36}
-            aria-hidden="true"
-          />
-          <h2 className="mt-3 text-xl font-bold text-[var(--text)]">
-            No tickets available
-          </h2>
-          <p className="mt-2 text-sm text-[var(--text-muted)]">
-            This event is sold out or reservations are not currently available.
-          </p>
-        </div>
-      ) : claimedTickets.length > 0 ? (
-        <div className="space-y-5" role="status" aria-live="polite">
-          <div className="text-center">
-            <CheckCircle2
-              className="mx-auto text-emerald-500"
-              size={36}
-              aria-hidden="true"
-            />
-            <h2 className="mt-3 text-xl font-bold text-[var(--text)]">
-              {claimedTickets.length}{" "}
-              {claimRequiresQrReissue
-                ? claimedTickets.length === 1
-                  ? "ticket was already reserved"
-                  : "tickets were already reserved"
-                : claimedTickets.length === 1
-                  ? "ticket is ready"
-                  : "tickets are ready"}
-            </h2>
-            <p className="mt-2 text-sm text-[var(--text-muted)]">
-              {claimRequiresQrReissue
-                ? "Sign in with the booking email and recover the secure QR codes from your wallet."
-                : "Open each ticket to view its unique QR code."}
-            </p>
-          </div>
           {claimRequiresQrReissue ? (
-            <Link href="/tickets" className="btn btn-lg btn-primary w-full">
-              Open secure ticket wallet
+            <Link href="/tickets" className={styles.primary}>
+              Open ticket wallet <ArrowUpRight size={16} />
             </Link>
           ) : (
-            <ul className="space-y-2">
+            <div className={styles.ticketLinks}>
               {claimedTickets.map((ticket) => (
-                <li key={ticket.ticketId}>
-                  <Link
-                    href={`/ticket/${ticket.ticketId}`}
-                    className="flex min-h-12 items-center justify-between gap-3 rounded-[var(--r-lg)] border border-[var(--border)] bg-[var(--bg-secondary)] px-4 py-3 font-semibold text-[var(--text)] hover:border-[var(--border-hover)]"
-                  >
-                    <span className="truncate">{ticket.ticketNumber}</span>
-                    <span className="shrink-0 text-sm text-[var(--accent)]">
-                      View
-                    </span>
-                  </Link>
-                </li>
+                <Link href={`/ticket/${ticket.ticketId}`} key={ticket.ticketId}>
+                  <span>{ticket.ticketNumber}</span>
+                  <ArrowUpRight size={16} />
+                </Link>
               ))}
-            </ul>
+            </div>
           )}
         </div>
+      ) : isCompleted || isSoldOut ? (
+        <div role="status">
+          <h3>
+            {closedLabel ||
+              (isCompleted ? "Event ended" : "No tickets available")}
+          </h3>
+          <p className={styles.muted} style={{ margin: "12px 0 20px" }}>
+            {closedDetail ||
+              "Reservations are not currently available for this event."}
+          </p>
+          <Link href="/events" className={styles.button}>
+            Discover more events <ArrowUpRight size={16} />
+          </Link>
+        </div>
       ) : (
-        <div className="flex flex-col" style={{ gap: "var(--sp-4)" }}>
-          <div className="event-details-grid">
-            <div
-              className="rounded-[var(--r-lg)] border border-[var(--border)] bg-[var(--bg-secondary)]"
-              style={{ padding: "var(--sp-3)" }}
-            >
-              <p className="type-overline text-[var(--text-muted)]">Price</p>
-              <p className="mt-1 font-black text-[var(--text)]">{priceLabel}</p>
-            </div>
-            <div
-              className="rounded-[var(--r-lg)] border border-[var(--border)] bg-[var(--bg-secondary)]"
-              style={{ padding: "var(--sp-3)" }}
-            >
-              <p className="type-overline text-[var(--text-muted)]">
-                Availability
-              </p>
-              <p className="mt-1 font-black text-[var(--text)]">
-                {availabilityLabel}
-              </p>
-            </div>
-            <div
-              className="rounded-[var(--r-lg)] border border-[var(--border)] bg-[var(--bg-secondary)]"
-              style={{ gridColumn: "1 / -1", padding: "var(--sp-3)" }}
-            >
-              <p className="type-overline text-[var(--text-muted)]">When</p>
-              <p className="mt-1 text-sm font-semibold text-[var(--text)]">
-                {dateTimeRange}
-              </p>
-            </div>
+        <>
+          <div className={styles.bookingPrice}>
+            <strong>{priceLabel}</strong>
+            <span>{availabilityLabel}</span>
           </div>
+          <p className={styles.muted} style={{ marginBottom: 24 }}>
+            {dateTimeRange} · {event.venue_name}
+          </p>
           <TicketClaimForm
             event={event}
             ticketTypes={ticketTypes}
             onSuccess={onSuccess}
           />
-        </div>
+        </>
       )}
-    </div>
+      <p className={styles.bookingNote}>
+        <ShieldCheck size={15} />
+        <span>
+          Each admission has its own QR code. Keep yours private and ready for
+          check-in.
+        </span>
+      </p>
+    </section>
   );
 }
 
@@ -530,6 +491,7 @@ export default function EventSlugPage() {
   const [reloadKey, setReloadKey] = useState(0);
   const [openFaqId, setOpenFaqId] = useState<string | null>(null);
   const [shareStatus, setShareStatus] = useState("");
+  const [heroFailed, setHeroFailed] = useState(false);
   const [claimedTickets, setClaimedTickets] = useState<
     ClaimedTicketReference[]
   >([]);
@@ -559,6 +521,7 @@ export default function EventSlugPage() {
           setClaimRequiresQrReissue(false);
           setNotFound(false);
           setRelatedDataErrors(relatedErrors);
+          setHeroFailed(false);
           setEvent(loadedEvent);
         }
       } catch (error: unknown) {
@@ -583,73 +546,61 @@ export default function EventSlugPage() {
     };
   }, [slug, reloadKey]);
 
-  if (loading) {
+  if (loading)
     return (
-      <div className="page-offset flex min-h-screen items-center justify-center">
-        <div className="flex flex-col items-center gap-3" role="status">
-          <div className="h-9 w-9 animate-spin rounded-full border-4 border-[var(--accent)] border-t-transparent" />
-          <p className="text-sm text-[var(--text-muted)]">Loading event…</p>
-        </div>
-      </div>
-    );
-  }
-
-  if (loadError) {
-    return (
-      <div className="page-offset flex min-h-screen items-center justify-center px-4">
+      <div className={styles.page}>
         <div
-          className="w-full max-w-md rounded-[var(--r-3xl)] border border-amber-500/30 bg-[var(--bg-card)] p-6 text-center shadow-[var(--shadow-card)] sm:p-8"
-          role="alert"
+          className={`container ${styles.container}`}
+          role="status"
+          aria-label="Loading event"
         >
-          <Ticket
-            className="mx-auto text-amber-500"
-            size={44}
-            aria-hidden="true"
-          />
-          <p className="mt-4 type-overline text-amber-500">Temporary issue</p>
-          <h1 className="mt-2 text-2xl font-bold text-[var(--text)]">
-            Event details are unavailable
-          </h1>
-          <p className="mt-3 text-[var(--text-muted)]">{loadError}</p>
-          <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-            <button
-              type="button"
-              onClick={() => setReloadKey((current) => current + 1)}
-              className="btn btn-md btn-primary flex-1"
-            >
-              Try again
-            </button>
-            <Link href="/events" className="btn btn-md btn-outline flex-1">
-              Browse events
-            </Link>
+          <div className={styles.hero}>
+            <div className={styles.loadingArt} />
+            <div>
+              <div className={styles.loadingLine} />
+              <div className={styles.loadingLine} />
+              <div className={styles.loadingLine} />
+            </div>
           </div>
         </div>
       </div>
     );
-  }
-
-  if (notFound || !event) {
+  if (loadError)
     return (
-      <div className="page-offset flex min-h-screen items-center justify-center px-4">
-        <div className="max-w-md rounded-[var(--r-3xl)] border border-[var(--border)] bg-[var(--bg-card)] p-8 text-center shadow-[var(--shadow-card)]">
-          <Ticket
-            className="mx-auto text-[var(--text-muted)]"
-            size={44}
-            aria-hidden="true"
-          />
-          <h1 className="mt-4 text-2xl font-bold text-[var(--text)]">
-            Event not found
-          </h1>
-          <p className="mt-3 text-[var(--text-muted)]">
-            This event may have been removed or the link is incorrect.
-          </p>
-          <Link href="/events" className="btn btn-md btn-primary mt-6">
-            Browse events
-          </Link>
+      <div className={styles.page}>
+        <div className="container">
+          <section className={styles.empty} role="alert">
+            <Ticket size={36} />
+            <h1>A small pause.</h1>
+            <p>{loadError}</p>
+            <button
+              className={styles.primary}
+              onClick={() => setReloadKey((key) => key + 1)}
+            >
+              Try again
+            </button>
+          </section>
         </div>
       </div>
     );
-  }
+  if (notFound || !event)
+    return (
+      <div className={styles.page}>
+        <div className="container">
+          <section className={styles.empty}>
+            <Ticket size={36} />
+            <h1>This event isn’t available.</h1>
+            <p>
+              It may have moved or no longer be published. There are more good
+              times to discover.
+            </p>
+            <Link href="/events" className={styles.primary}>
+              Explore events <ArrowUpRight size={16} />
+            </Link>
+          </section>
+        </div>
+      </div>
+    );
 
   const visibleTicketTypes = event.ticket_types.filter(
     (ticketType) => ticketType.is_active && ticketType.is_visible !== false,
@@ -680,9 +631,10 @@ export default function EventSlugPage() {
     availableTicketCount === 1
       ? "1 ticket left"
       : `${availableTicketCount} tickets left`;
-  const isCompleted = event.status === "completed";
+  const sales = eventBookingState(event);
+  const isCompleted = sales.label === "Event ended";
   const isSoldOut =
-    event.status !== "published" ||
+    sales.closed ||
     visibleTicketTypes.length === 0 ||
     availableTicketTypes.length === 0;
   const formattedDate = formatEventDate(event.date, event.time);
@@ -695,21 +647,20 @@ export default function EventSlugPage() {
     event.time,
     event.end_time,
   );
-  const gradient = GRAD_MAP[event.category] ?? GRAD_MAP.lounge;
   const mobileHeroImage =
     event.image_url || event.cover_image_url || event.landscape_image_url;
   const desktopHeroImage =
     event.landscape_image_url || event.cover_image_url || event.image_url;
-  const hasCoordinates = typeof event.lat === 'number' && typeof event.lng === 'number' && Number.isFinite(event.lat) && Number.isFinite(event.lng) && Math.abs(event.lat) <= 90 && Math.abs(event.lng) <= 180;
+  const hasCoordinates =
+    typeof event.lat === "number" &&
+    typeof event.lng === "number" &&
+    Number.isFinite(event.lat) &&
+    Number.isFinite(event.lng) &&
+    Math.abs(event.lat) <= 90 &&
+    Math.abs(event.lng) <= 180;
   const locationQuery = hasCoordinates
     ? `${event.lat},${event.lng}`
     : [event.venue_name, event.address, event.city].filter(Boolean).join(", ");
-  const directionsUrl = locationQuery
-    ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(locationQuery)}`
-    : null;
-  const mapEmbedUrl = hasCoordinates
-    ? `https://www.openstreetmap.org/export/embed.html?bbox=${encodeURIComponent(`${Number(event.lng)-0.015},${Number(event.lat)-0.01},${Number(event.lng)+0.015},${Number(event.lat)+0.01}`)}&layer=mapnik&marker=${encodeURIComponent(`${event.lat},${event.lng}`)}`
-    : null;
   const sortedSchedule = [...event.event_schedule_items].sort(
     (first, second) => {
       if (first.sort_order !== second.sort_order) {
@@ -774,6 +725,23 @@ export default function EventSlugPage() {
     }
   };
 
+  function downloadCalendar() {
+    const contents = eventCalendar(
+      event!,
+      window.location.origin + window.location.pathname,
+    );
+    if (!contents) return;
+    const url = URL.createObjectURL(
+      new Blob([contents], { type: "text/calendar;charset=utf-8" }),
+    );
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "future-times-event.ics";
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setShareStatus("Calendar downloaded");
+  }
+
   const handleShare = async () => {
     const shareData = {
       title: event.title,
@@ -802,644 +770,361 @@ export default function EventSlugPage() {
   };
 
   return (
-    <div className="event-detail-page page-offset relative min-h-screen overflow-x-clip bg-[var(--bg)]">
-      <article className="relative z-10">
-        <div className="container pt-4 sm:pt-6">
-          <div className="event-editorial-art relative aspect-[4/5] max-h-[680px] overflow-hidden rounded-[var(--r-3xl)] border border-[var(--border)] bg-[var(--bg-secondary)] shadow-[var(--shadow-lg)] sm:aspect-[16/9] lg:aspect-[21/9] lg:max-h-[500px]">
-            {mobileHeroImage && desktopHeroImage ? (
-              <>
-                <Image
-                  unoptimized
-                  src={mobileHeroImage}
-                  alt={`${event.title} event artwork`}
-                  fill
-                  sizes="(max-width: 639px) calc(100vw - 32px), 1px"
-                  className="object-cover sm:hidden"
-                  fetchPriority="high"
-                />
-                <Image
-                  unoptimized
-                  src={desktopHeroImage}
-                  alt={`${event.title} event artwork`}
-                  fill
-                  sizes="(min-width: 1280px) 1216px, (min-width: 640px) calc(100vw - 48px), 1px"
-                  className="hidden object-cover sm:block"
-                  fetchPriority="high"
-                />
-              </>
-            ) : (
-              <div
-                className="absolute inset-0"
-                style={{ background: gradient }}
-                aria-hidden="true"
-              />
-            )}
-
-            <div
-              className="absolute inset-0"
-              style={{
-                background:
-                  "linear-gradient(180deg, rgba(0,0,0,0.36) 0%, transparent 42%, rgba(0,0,0,0.66) 100%)",
-              }}
-              aria-hidden="true"
-            />
-
-            <div className="absolute inset-x-4 top-4 z-10 flex items-start justify-between gap-3 sm:inset-x-6 sm:top-6">
-              <Link
-                href="/events"
-                className="inline-flex min-h-11 items-center gap-2 rounded-full border border-white/20 bg-black/55 px-4 py-2 text-sm font-semibold text-white backdrop-blur-xl hover:bg-black/70"
-                aria-label="Back to all events"
-              >
-                <ArrowLeft size={17} aria-hidden="true" />
-                <span className="hidden sm:inline">All events</span>
-              </Link>
-              <button
-                type="button"
-                onClick={handleShare}
-                className="inline-flex min-h-11 items-center gap-2 rounded-full border border-white/20 bg-black/55 px-4 py-2 text-sm font-semibold text-white backdrop-blur-xl hover:bg-black/70"
-                aria-label="Share this event"
-              >
-                <Share2 size={17} aria-hidden="true" />
-                <span>
-                  {shareStatus === "Link copied"
-                    ? "Copied"
-                    : shareStatus === "Shared"
-                      ? "Shared"
-                      : "Share"}
-                </span>
-              </button>
-            </div>
-
-            <div className="absolute bottom-4 left-4 z-10 sm:bottom-6 sm:left-6">
-              <span className="rounded-full border border-white/20 bg-black/55 px-4 py-2 text-xs font-bold uppercase tracking-[0.14em] text-white backdrop-blur-xl">
-                {event.category_label}
-              </span>
-            </div>
-            <span className="sr-only" aria-live="polite">
-              {shareStatus}
-            </span>
-          </div>
-
-          <header
-            className="event-editorial-heading mt-4 rounded-[var(--r-3xl)] border border-[var(--border)] bg-[var(--bg-card)] shadow-[var(--shadow-card)] sm:mt-6"
-            style={{
-              padding: "clamp(1.25rem, 4vw, 2.5rem)",
-              boxSizing: "border-box",
-            }}
-          >
-            <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-              <div className="min-w-0">
-                <div className="mb-4 flex flex-wrap items-center gap-2">
-                  {event.status === "postponed" && (
-                    <span className="badge badge-warn">Postponed</span>
-                  )}
-                  {isCompleted && (
-                    <span className="badge badge-info">Completed</span>
-                  )}
-                  {isSoldOut && !isCompleted && (
-                    <span className="badge badge-error">
-                      No tickets available
-                    </span>
-                  )}
-                </div>
-                <h1
-                  className="font-bold leading-tight text-[var(--text)]"
-                  style={{ fontSize: "clamp(1.375rem, 3.5vw + 0.9rem, 3rem)" }}
-                >
-                  {event.title}
-                </h1>
-                <EventLike eventId={event.id} />
-                <div className="event-essential-facts">
-                  <span>
-                    <CalendarDays size={16} />
-                    {dateTimeRange}
-                  </span>
-                  <span>
-                    <MapPin size={16} />
-                    {event.venue_name}
-                    {event.city ? ", " + event.city : ""}
-                  </span>
-                </div>
-                {event.subtitle && (
-                  <p
-                    className="mt-4 max-w-3xl rounded-[var(--r-xl)] border border-[var(--border)] bg-[var(--bg-secondary)] text-base leading-relaxed text-[var(--text-secondary)] sm:text-lg"
-                    style={{
-                      padding: "clamp(1rem, 2.8vw, 1.25rem)",
-                      boxSizing: "border-box",
-                    }}
-                  >
-                    {event.subtitle}
-                  </p>
-                )}
-              </div>
-
-              <div
-                className="flex items-center gap-3.5 rounded-[var(--r-xl)] border border-[var(--border)] bg-[var(--bg-secondary)] min-w-0"
-                style={{
-                  padding: "clamp(0.875rem, 2.5vw, 1.25rem)",
-                  boxSizing: "border-box",
-                }}
-              >
-                <div
-                  className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white shadow-sm"
-                  style={{ background: gradient }}
-                  aria-hidden="true"
-                >
-                  {event.organizer_name
-                    .split(" ")
-                    .map((word) => word[0])
-                    .join("")
-                    .slice(0, 2)
-                    .toUpperCase()}
-                </div>
-                <div className="min-w-0">
-                  <p className="type-overline text-[var(--text-muted)]">
-                    Hosted by
-                  </p>
-                  <p className="mt-1 truncate font-semibold text-[var(--text)]">
-                    {event.organizer_name}
-                  </p>
-                </div>
-              </div>
-            </div>
-          </header>
-
-          {relatedDataErrors.length > 0 && (
-            <div
-              className="mt-4 rounded-[var(--r-xl)] border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-[var(--text-secondary)] sm:mt-6"
-              role="status"
+    <div className={styles.page}>
+      <article className={`container ${styles.container}`}>
+        <div className={styles.breadcrumbs}>
+          <Link href="/events">
+            <ArrowLeft size={16} />
+            All events
+          </Link>
+          <div className={styles.actions}>
+            <SaveEventButton eventId={event.id} />
+            <button
+              className={styles.button}
+              onClick={() => void handleShare()}
+              aria-label="Share this event"
             >
-              Some sections are temporarily unavailable:{" "}
-              {relatedDataErrors.join(", ")}. The main event information is
-              still available.
-            </div>
-          )}
-
-          <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-8">
-            <div className="min-w-0 space-y-6">
-              <section
-                className="rounded-[var(--r-3xl)] border border-[var(--border)] bg-[var(--bg-card)] shadow-[var(--shadow-card)]"
-                aria-labelledby="event-details-heading"
-                style={{
-                  padding: "clamp(1.25rem, 4vw, 2.5rem)",
-                  boxSizing: "border-box",
-                }}
-              >
-                <p className="type-overline text-[var(--text-muted)]">
-                  Plan your visit
-                </p>
-                <h2
-                  id="event-details-heading"
-                  className="mt-1 text-2xl font-bold text-[var(--text)]"
-                >
-                  Event details
-                </h2>
-
-                <dl className="mt-5 grid gap-4 sm:grid-cols-2">
-                  <div
-                    className="rounded-[var(--r-xl)] border border-[var(--border)] bg-[var(--bg-secondary)]"
-                    style={{
-                      padding: "clamp(1rem, 2.8vw, 1.375rem)",
-                      boxSizing: "border-box",
-                      minWidth: 0,
-                    }}
-                  >
-                    <dt className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--text-muted)]">
-                      <CalendarDays size={16} aria-hidden="true" />
-                      Date
-                    </dt>
-                    <dd className="mt-2 font-semibold text-[var(--text)]">
-                      {formattedDate}
-                    </dd>
-                  </div>
-                  <div
-                    className="rounded-[var(--r-xl)] border border-[var(--border)] bg-[var(--bg-secondary)]"
-                    style={{
-                      padding: "clamp(1rem, 2.8vw, 1.375rem)",
-                      boxSizing: "border-box",
-                      minWidth: 0,
-                    }}
-                  >
-                    <dt className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--text-muted)]">
-                      <Clock3 size={16} aria-hidden="true" />
-                      Time
-                    </dt>
-                    <dd className="mt-2 font-semibold text-[var(--text)]">
-                      {formattedTime}
-                      {formattedEndTime &&
-                        formattedEndTime !== formattedTime &&
-                        ` – ${formattedEndTime}`}
-                    </dd>
-                    <p className="mt-1 text-xs text-[var(--text-muted)]">
-                      {event.timezone}
-                    </p>
-                  </div>
-                  <div
-                    className="rounded-[var(--r-xl)] border border-[var(--border)] bg-[var(--bg-secondary)] sm:col-span-2"
-                    style={{
-                      padding: "clamp(1rem, 2.8vw, 1.375rem)",
-                      boxSizing: "border-box",
-                      minWidth: 0,
-                    }}
-                  >
-                    <dt className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--text-muted)]">
-                      <MapPin size={16} aria-hidden="true" />
-                      Venue
-                    </dt>
-                    <dd className="mt-2 font-semibold text-[var(--text)]">
-                      {event.venue_name}
-                    </dd>
-                    {(event.address || event.city) && (
-                      <p className="mt-1.5 text-sm text-[var(--text-muted)] leading-relaxed">
-                        {[event.address, event.city].filter(Boolean).join(", ")}
-                      </p>
-                    )}
-                    {directionsUrl && (
-                      <a
-                        href={directionsUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="btn btn-sm btn-grad mt-4 w-full text-white sm:w-auto"
-                      >
-                        <Navigation size={15} aria-hidden="true" />
-                        Get directions
-                      </a>
-                    )}
-                  </div>
-                  <div
-                    className="rounded-[var(--r-xl)] border border-[var(--border)] bg-[var(--bg-secondary)]"
-                    style={{
-                      padding: "clamp(1rem, 2.8vw, 1.375rem)",
-                      boxSizing: "border-box",
-                      minWidth: 0,
-                    }}
-                  >
-                    <dt className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--text-muted)]">
-                      <Ticket size={16} aria-hidden="true" />
-                      Tickets
-                    </dt>
-                    <dd className="mt-2 font-semibold text-[var(--text)]">
-                      {priceLabel}
-                    </dd>
-                    {!isCompleted && !isSoldOut && (
-                      <p className="mt-1 text-xs text-[var(--text-muted)]">
-                        {availabilityLabel}
-                      </p>
-                    )}
-                  </div>
-                  <div
-                    className="rounded-[var(--r-xl)] border border-[var(--border)] bg-[var(--bg-secondary)]"
-                    style={{
-                      padding: "clamp(1rem, 2.8vw, 1.375rem)",
-                      boxSizing: "border-box",
-                      minWidth: 0,
-                    }}
-                  >
-                    <dt className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--text-muted)]">
-                      <Users size={16} aria-hidden="true" />
-                      Attendance
-                    </dt>
-                    <dd className="mt-2 font-semibold text-[var(--text)]">
-                      {event.attendees.toLocaleString()} claimed
-                    </dd>
-                    {event.capacity > 0 && (
-                      <p className="mt-1 text-xs text-[var(--text-muted)]">
-                        Capacity {event.capacity.toLocaleString()}
-                      </p>
-                    )}
-                  </div>
-                </dl>
-              </section>
-
-              <div
-                id="ticket-form"
-                className="scroll-mt-[calc(var(--nav-h)+16px)] lg:hidden"
-              >
-                <BookingPanel
-                  event={event}
-                  ticketTypes={visibleTicketTypes}
-                  isCompleted={isCompleted}
-                  isSoldOut={isSoldOut}
-                  priceLabel={priceLabel}
-                  availabilityLabel={availabilityLabel}
-                  dateTimeRange={dateTimeRange}
-                  claimedTickets={claimedTickets}
-                  claimRequiresQrReissue={claimRequiresQrReissue}
-                  onSuccess={handleClaimSuccess}
-                />
-              </div>
-
-              <section
-                className="rounded-[var(--r-3xl)] border border-[var(--border)] bg-[var(--bg-card)] shadow-[var(--shadow-card)]"
-                aria-labelledby="about-event-heading"
-                style={{
-                  padding: "clamp(1.25rem, 4vw, 2.5rem)",
-                  boxSizing: "border-box",
-                }}
-              >
-                <WhosGoing eventId={event.id} />
-                <p className="type-overline text-[var(--text-muted)]">About</p>
-                <h2
-                  id="about-event-heading"
-                  className="mt-1 text-2xl font-bold text-[var(--text)]"
-                >
-                  About this event
-                </h2>
-                <div
-                  className="mt-4 rounded-[var(--r-xl)] border border-[var(--border)] bg-[var(--bg-secondary)]"
-                  style={{
-                    padding: "clamp(1rem, 3vw, 1.5rem)",
-                    boxSizing: "border-box",
-                  }}
-                >
-                  {renderFormattedEventDescription(
-                    event.long_description ||
-                      event.description ||
-                      "More event details will be announced soon.",
-                  )}
-                </div>
-
-                {goodToKnow.length > 0 && (
-                  <dl className="mt-6 grid gap-4 sm:grid-cols-2">
-                    {goodToKnow.map((item) => (
-                      <div
-                        key={item.label}
-                        className="rounded-[var(--r-xl)] border border-[var(--border)] bg-[var(--bg-secondary)]"
-                        style={{
-                          padding: "clamp(1rem, 2.8vw, 1.375rem)",
-                          boxSizing: "border-box",
-                          minWidth: 0,
-                        }}
-                      >
-                        <dt className="type-overline text-[var(--text-muted)]">
-                          {item.label}
-                        </dt>
-                        <dd className="mt-2 text-sm font-semibold leading-relaxed text-[var(--text)]">
-                          {item.value}
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
-                )}
-              </section>
-
-              {sortedSchedule.length > 0 && (
-                <section
-                  className="rounded-[var(--r-3xl)] border border-[var(--border)] bg-[var(--bg-card)] shadow-[var(--shadow-card)]"
-                  aria-labelledby="event-schedule-heading"
-                  style={{
-                    padding: "clamp(1.25rem, 4vw, 2.5rem)",
-                    boxSizing: "border-box",
-                  }}
-                >
-                  <p className="type-overline text-[var(--text-muted)]">
-                    Programme
-                  </p>
-                  <h2
-                    id="event-schedule-heading"
-                    className="mt-1 text-2xl font-bold text-[var(--text)]"
-                  >
-                    Event schedule
-                  </h2>
-                  <ol className="mt-5 space-y-4">
-                    {sortedSchedule.map((item) => (
-                      <li
-                        key={item.id}
-                        className="grid grid-cols-[72px_minmax(0,1fr)] gap-4 rounded-[var(--r-xl)] border border-[var(--border)] bg-[var(--bg-secondary)]"
-                        style={{
-                          padding: "clamp(1rem, 2.8vw, 1.375rem)",
-                          boxSizing: "border-box",
-                          minWidth: 0,
-                        }}
-                      >
-                        <time
-                          dateTime={item.starts_at}
-                          className="text-sm font-bold text-[var(--accent)]"
-                        >
-                          {formatTimeValue(item.starts_at)}
-                        </time>
-                        <div>
-                          <p className="font-semibold text-[var(--text)]">
-                            {item.title}
-                          </p>
-                          {item.performer && (
-                            <p className="mt-1 text-sm text-[var(--text-muted)]">
-                              {item.performer}
-                            </p>
-                          )}
-                          {item.description && (
-                            <p className="mt-2 text-sm leading-relaxed text-[var(--text-secondary)]">
-                              {item.description}
-                            </p>
-                          )}
-                          {item.stage && (
-                            <span className="badge badge-info mt-2">
-                              {item.stage}
-                            </span>
-                          )}
-                        </div>
-                      </li>
-                    ))}
-                  </ol>
-                </section>
-              )}
-
-              {(event.address || hasCoordinates) && (
-                <section
-                  className="overflow-hidden rounded-[var(--r-3xl)] border border-[var(--border)] bg-[var(--bg-card)] shadow-[var(--shadow-card)]"
-                  aria-labelledby="event-location-heading"
-                >
-                  <div
-                    style={{
-                      padding: "clamp(1.25rem, 4vw, 2.5rem)",
-                      boxSizing: "border-box",
-                    }}
-                  >
-                    <p className="type-overline text-[var(--text-muted)]">
-                      Location
-                    </p>
-                    <h2
-                      id="event-location-heading"
-                      className="mt-1 text-2xl font-bold text-[var(--text)]"
-                    >
-                      {event.venue_name}
-                    </h2>
-                    {(event.address || event.city) && (
-                      <p className="mt-3 text-[var(--text-secondary)] leading-relaxed">
-                        {[event.address, event.city].filter(Boolean).join(", ")}
-                      </p>
-                    )}
-                    {directionsUrl && (
-                      <a
-                        href={directionsUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="btn btn-md btn-outline mt-5 w-full sm:w-auto"
-                      >
-                        <Navigation size={16} aria-hidden="true" />
-                        Open directions
-                      </a>
-                    )}
-                  </div>
-                  {locationQuery && <EventDirections destination={locationQuery} />}
-                  {mapEmbedUrl && (
-                    <div className="h-64 border-t border-[var(--border)] sm:h-80">
-                      <iframe
-                        title={`Map showing ${event.venue_name}`}
-                        src={mapEmbedUrl}
-                        className="h-full w-full"
-                        style={{ border: 0 }}
-                        allowFullScreen
-                        loading="lazy"
-                        referrerPolicy="strict-origin-when-cross-origin"
-                      />
-                    </div>
-                  )}
-                </section>
-              )}
-
-              {sortedFaqs.length > 0 && (
-                <section
-                  className="rounded-[var(--r-3xl)] border border-[var(--border)] bg-[var(--bg-card)] p-[var(--sp-4)] shadow-[var(--shadow-card)] sm:p-[var(--sp-5)]"
-                  aria-labelledby="event-faq-heading"
-                >
-                  <p className="type-overline text-[var(--text-muted)]">
-                    Need to know
-                  </p>
-                  <h2
-                    id="event-faq-heading"
-                    className="mt-1 text-2xl font-bold text-[var(--text)]"
-                  >
-                    Frequently asked questions
-                  </h2>
-                  <div className="mt-5 space-y-2">
-                    {sortedFaqs.map((faq) => {
-                      const isOpen = openFaqId === faq.id;
-                      const answerId = `faq-answer-${faq.id}`;
-
-                      return (
-                        <div
-                          key={faq.id}
-                          className="overflow-hidden rounded-[var(--r-xl)] border border-[var(--border)] bg-[var(--bg-secondary)]"
-                        >
-                          <button
-                            type="button"
-                            onClick={() => setOpenFaqId(isOpen ? null : faq.id)}
-                            className="flex min-h-14 w-full items-center justify-between gap-4 px-4 py-3 text-left hover:bg-[var(--bg-tertiary)]"
-                            aria-expanded={isOpen}
-                            aria-controls={answerId}
-                          >
-                            <span className="font-semibold text-[var(--text)]">
-                              {faq.question}
-                            </span>
-                            <ChevronDown
-                              size={20}
-                              className={`shrink-0 text-[var(--text-muted)] transition-transform ${isOpen ? "rotate-180" : ""}`}
-                              aria-hidden="true"
-                            />
-                          </button>
-                          {isOpen && (
-                            <div id={answerId} className="px-4 pb-4">
-                              <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
-                                {faq.answer}
-                              </p>
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </section>
-              )}
-
-              {sortedSponsors.length > 0 && (
-                <section
-                  className="rounded-[var(--r-3xl)] border border-[var(--border)] bg-[var(--bg-card)] p-[var(--sp-4)] shadow-[var(--shadow-card)] sm:p-[var(--sp-5)]"
-                  aria-labelledby="event-sponsors-heading"
-                >
-                  <p className="type-overline text-[var(--text-muted)]">
-                    Partners
-                  </p>
-                  <h2
-                    id="event-sponsors-heading"
-                    className="mt-1 text-2xl font-bold text-[var(--text)]"
-                  >
-                    Supported by
-                  </h2>
-                  <ul className="mt-5 flex flex-wrap gap-2">
-                    {sortedSponsors.map((sponsor) => (
-                      <li key={sponsor.id}>
-                        {sponsor.website_url ? (
-                          <a
-                            href={sponsor.website_url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex min-h-11 items-center rounded-full border border-[var(--border)] bg-[var(--bg-secondary)] px-4 py-2 text-sm font-semibold text-[var(--text)] hover:border-[var(--border-hover)]"
-                          >
-                            {sponsor.name}
-                          </a>
-                        ) : (
-                          <span className="inline-flex min-h-11 items-center rounded-full border border-[var(--border)] bg-[var(--bg-secondary)] px-4 py-2 text-sm font-semibold text-[var(--text)]">
-                            {sponsor.name}
-                          </span>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              )}
-            </div>
-
-            <aside
-              className="sticky top-[calc(var(--nav-h)+24px)] hidden lg:block"
-              aria-label="Ticket reservation"
-            >
-              <BookingPanel
-                event={event}
-                ticketTypes={visibleTicketTypes}
-                isCompleted={isCompleted}
-                isSoldOut={isSoldOut}
-                priceLabel={priceLabel}
-                availabilityLabel={availabilityLabel}
-                dateTimeRange={dateTimeRange}
-                claimedTickets={claimedTickets}
-                claimRequiresQrReissue={claimRequiresQrReissue}
-                onSuccess={handleClaimSuccess}
-              />
-            </aside>
+              <Share2 size={17} />
+              <span>{shareStatus === "Link copied" ? "Copied" : "Share"}</span>
+            </button>
           </div>
         </div>
-      </article>
-
-      <div
-        className="event-ticket-action fixed inset-x-0 z-[60] px-4 pt-3 lg:hidden"
-        style={{
-          paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom, 0px))",
-          paddingLeft: "calc(1rem + env(safe-area-inset-left, 0px))",
-          paddingRight: "calc(1rem + env(safe-area-inset-right, 0px))",
-        }}
-      >
-        <div className="mx-auto max-w-2xl">
-          {isCompleted ? (
-            <div className="flex min-h-12 items-center justify-center rounded-[var(--r-xl)] bg-[var(--bg-secondary)] font-semibold text-[var(--text-muted)]">
-              Event completed
+        <header className={styles.hero}>
+          <div className={styles.art}>
+            {(desktopHeroImage || mobileHeroImage) && !heroFailed ? (
+              <Image
+                unoptimized
+                src={(desktopHeroImage || mobileHeroImage)!}
+                alt={`${event.title} event artwork`}
+                fill
+                priority
+                sizes="(max-width:640px) calc(100vw - 32px),(max-width:1200px) 44vw,520px"
+                onError={() => setHeroFailed(true)}
+              />
+            ) : (
+              <div className={styles.fallback}>
+                <Ticket size={48} />
+                <span>{event.category_label}</span>
+              </div>
+            )}
+          </div>
+          <div className={styles.heroCopy}>
+            <div className={styles.category}>
+              {event.category_label}
+              {sales.closed && (
+                <span className={styles.badge}>{sales.label}</span>
+              )}
+              {!sales.closed && isSoldOut && (
+                <span className={styles.badge}>No tickets available</span>
+              )}
             </div>
-          ) : isSoldOut ? (
-            <div className="flex min-h-12 items-center justify-center rounded-[var(--r-xl)] bg-[var(--bg-secondary)] font-semibold text-[var(--text-muted)]">
-              No tickets available
+            <h1>{event.title}</h1>
+            {event.subtitle && (
+              <p className={styles.subtitle}>{event.subtitle}</p>
+            )}
+            <div className={styles.quickFacts}>
+              <div className={styles.fact}>
+                <CalendarDays size={20} />
+                <div>
+                  <strong>{formattedDate}</strong>
+                  <span>
+                    {formattedTime}
+                    {formattedEndTime && formattedEndTime !== formattedTime
+                      ? ` – ${formattedEndTime}`
+                      : ""}{" "}
+                    · Zimbabwe time (CAT)
+                  </span>
+                </div>
+              </div>
+              <div className={styles.fact}>
+                <MapPin size={20} />
+                <div>
+                  <strong>{event.venue_name}</strong>
+                  <span>
+                    {[event.address, event.city].filter(Boolean).join(", ") ||
+                      "Venue details to follow"}
+                  </span>
+                </div>
+              </div>
             </div>
-          ) : (
-            <Link
-              href={claimRequiresQrReissue ? "/tickets" : "#ticket-form"}
-              className="btn btn-lg btn-primary w-full"
+            <div className={styles.actions}>
+              <EventLike eventId={event.id} />
+              {!isCompleted &&
+                !["cancelled", "postponed"].includes(event.status) &&
+                Number.isFinite(Date.parse(event.starts_at)) && (
+                  <button className={styles.button} onClick={downloadCalendar}>
+                    <CalendarPlus size={16} />
+                    Add to calendar
+                  </button>
+                )}
+            </div>
+            <div className={styles.heroFoot}>
+              <div className={styles.price}>
+                <small>{sales.closed ? "This event" : "Your admission"}</small>
+                <strong>{sales.closed ? sales.label : priceLabel}</strong>
+              </div>
+              <a className={styles.primary} href="#ticket-form">
+                {claimedTickets.length
+                  ? "View your tickets"
+                  : sales.closed || isSoldOut
+                    ? "Ticket details"
+                    : "Choose tickets"}
+                <ArrowUpRight size={16} />
+              </a>
+            </div>
+          </div>
+        </header>
+        <span className="sr-only" aria-live="polite">
+          {shareStatus}
+        </span>
+        <nav className={styles.jump} aria-label="Event sections">
+          <a href="#about-event">Overview</a>
+          <a href="#ticket-form">Tickets</a>
+          <a href="#event-location">Venue</a>
+          {sortedSchedule.length > 0 && <a href="#event-lineup">Line-up</a>}
+          <a href="#plan-your-visit">Food & rides</a>
+          {sortedFaqs.length > 0 && <a href="#event-faqs">FAQs</a>}
+        </nav>
+        {relatedDataErrors.length > 0 && (
+          <div className={styles.alert} role="status">
+            Some extra event information couldn’t be loaded.{" "}
+            <button
+              onClick={() => setReloadKey((key) => key + 1)}
+              style={{ fontWeight: 600, color: "var(--accent)" }}
             >
-              <Ticket size={18} aria-hidden="true" />
-              {claimRequiresQrReissue
-                ? "Open secure ticket wallet"
-                : claimedTickets.length > 0
-                  ? `View ${claimedTickets.length} ${claimedTickets.length === 1 ? "ticket" : "tickets"}`
-                  : "Choose tickets"}
+              Refresh details
+            </button>
+          </div>
+        )}
+        <div className={styles.layout}>
+          <div className={styles.main}>
+            <section className={styles.panel} id="about-event">
+              <span className={styles.eyebrow}>THE EXPERIENCE</span>
+              <h2>Make it a moment.</h2>
+              <div className={styles.description}>
+                {renderFormattedEventDescription(
+                  event.long_description || event.description,
+                ) || (
+                  <p className={styles.muted}>
+                    The organiser will share more about this experience soon.
+                  </p>
+                )}
+              </div>
+              <div className={styles.organiser}>
+                <div className={styles.identity}>
+                  <span className={styles.avatar} aria-hidden>
+                    {event.organizer_name
+                      .split(/\s+/)
+                      .map((part) => part[0])
+                      .slice(0, 2)
+                      .join("")
+                      .toUpperCase()}
+                  </span>
+                  <div>
+                    <small>HOSTED BY</small>
+                    <strong>{event.organizer_name}</strong>
+                  </div>
+                </div>
+                <FollowOrganizer eventId={event.id} />
+              </div>
+            </section>
+            <section className={styles.panel} aria-labelledby="good-to-know">
+              <span className={styles.eyebrow}>BEFORE YOU GO</span>
+              <h2 id="good-to-know">The useful details.</h2>
+              <dl className={styles.factsGrid}>
+                <div>
+                  <dt>Date & time</dt>
+                  <dd>{dateTimeRange}</dd>
+                </div>
+                <div>
+                  <dt>Admission</dt>
+                  <dd>{priceLabel}</dd>
+                </div>
+                {goodToKnow.map((item) => (
+                  <div key={item.label}>
+                    <dt>{item.label}</dt>
+                    <dd>{item.value}</dd>
+                  </div>
+                ))}
+              </dl>
+              {event.contact_email && (
+                <a
+                  href={`mailto:${event.contact_email}`}
+                  className={styles.button}
+                  style={{ marginTop: 20 }}
+                >
+                  <Mail size={16} />
+                  Contact organiser
+                </a>
+              )}
+            </section>
+            <section className={styles.panel} id="event-location">
+              <span className={styles.eyebrow}>MEET YOU THERE</span>
+              <h2>{event.venue_name}</h2>
+              <p className={styles.muted}>
+                {[event.address, event.city].filter(Boolean).join(", ")}
+              </p>
+              {locationQuery && <EventDirections destination={locationQuery} />}
+              <Link className={styles.button} href={`/map?event=${event.id}`}>
+                <MapPin size={16} />
+                Explore the event map
+                <ArrowUpRight size={16} />
+              </Link>
+              {hasCoordinates && (
+                <div className={styles.mapWrap}>
+                  <EventVenueMap
+                    eventId={event.id}
+                    latitude={event.lat!}
+                    longitude={event.lng!}
+                  />
+                </div>
+              )}
+            </section>
+            {sortedSchedule.length > 0 && (
+              <section className={styles.panel} id="event-lineup">
+                <span className={styles.eyebrow}>WHAT’S ON</span>
+                <h2>The line-up.</h2>
+                <ol className={styles.timeline}>
+                  {sortedSchedule.map((item) => (
+                    <li key={item.id}>
+                      <time dateTime={item.starts_at}>
+                        {formatTimeValue(item.starts_at)}
+                      </time>
+                      <div>
+                        <h3>{item.title}</h3>
+                        {item.performer && <p>{item.performer}</p>}
+                        {item.description && <p>{item.description}</p>}
+                        {item.stage && <p>{item.stage}</p>}
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              </section>
+            )}
+            <div className={styles.community}>
+              <WhosGoing eventId={event.id} />
+            </div>
+            {sortedFaqs.length > 0 && (
+              <section className={styles.panel} id="event-faqs">
+                <span className={styles.eyebrow}>A FEW THINGS TO KNOW</span>
+                <h2>Your questions, answered.</h2>
+                {sortedFaqs.map((faq) => (
+                  <div className={styles.faq} key={faq.id}>
+                    <button
+                      aria-expanded={openFaqId === faq.id}
+                      aria-controls={`answer-${faq.id}`}
+                      id={`question-${faq.id}`}
+                      onClick={() =>
+                        setOpenFaqId((current) =>
+                          current === faq.id ? null : faq.id,
+                        )
+                      }
+                    >
+                      {faq.question}
+                      <ChevronDown size={18} />
+                    </button>
+                    <div
+                      id={`answer-${faq.id}`}
+                      role="region"
+                      aria-labelledby={`question-${faq.id}`}
+                      className={styles.faqAnswer}
+                      hidden={openFaqId !== faq.id}
+                    >
+                      {faq.answer}
+                    </div>
+                  </div>
+                ))}
+              </section>
+            )}
+            {sortedSponsors.length > 0 && (
+              <section className={styles.panel}>
+                <span className={styles.eyebrow}>IN GOOD COMPANY</span>
+                <h2>Our event partners.</h2>
+                <div className={styles.partners}>
+                  {sortedSponsors.map((sponsor) =>
+                    /^https?:\/\//i.test(sponsor.website_url ?? "") ? (
+                      <a
+                        key={sponsor.id}
+                        href={sponsor.website_url!}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        {sponsor.name}
+                        <ArrowUpRight size={14} />
+                      </a>
+                    ) : (
+                      <span key={sponsor.id}>{sponsor.name}</span>
+                    ),
+                  )}
+                </div>
+              </section>
+            )}
+          </div>
+          <aside
+            className={styles.booking}
+            id="ticket-form"
+            aria-label="Event tickets"
+          >
+            <BookingPanel
+              event={event}
+              ticketTypes={visibleTicketTypes}
+              isCompleted={isCompleted}
+              isSoldOut={isSoldOut}
+              priceLabel={priceLabel}
+              availabilityLabel={availabilityLabel}
+              dateTimeRange={dateTimeRange}
+              claimedTickets={claimedTickets}
+              claimRequiresQrReissue={claimRequiresQrReissue}
+              onSuccess={handleClaimSuccess}
+              closedLabel={sales.closed ? sales.label : undefined}
+              closedDetail={sales.closed ? sales.detail : undefined}
+            />
+          </aside>
+        </div>
+        <div
+          id="plan-your-visit"
+          style={{ scrollMarginTop: "calc(var(--nav-h) + 24px)" }}
+        >
+          <EventExtras
+            key={event.id}
+            eventId={event.id}
+            venue={event.venue_name}
+            city={event.city}
+            latitude={event.lat}
+            longitude={event.lng}
+          />
+        </div>
+      </article>
+      <div
+        className={styles.ticketBar}
+        aria-label="Ticket action"
+        data-event-ticket-bar
+      >
+        <div className={styles.ticketBarInner}>
+          <div className={styles.price}>
+            <small>
+              {claimedTickets.length ? "YOUR TICKETS" : "ADMISSION · USD"}
+            </small>
+            <strong>
+              {claimedTickets.length
+                ? `${claimedTickets.length} reserved`
+                : priceLabel}
+            </strong>
+          </div>
+          {claimedTickets.length ? (
+            <Link href={claimRequiresQrReissue ? "/tickets" : "#ticket-form"}>
+              View tickets
+              <ArrowUpRight size={16} />
             </Link>
+          ) : sales.closed || isSoldOut ? (
+            <span className={styles.closed}>
+              {sales.closed ? sales.label : "No tickets available"}
+            </span>
+          ) : (
+            <a href="#ticket-form">
+              <Ticket size={17} />
+              Choose tickets
+            </a>
           )}
         </div>
       </div>

@@ -1,0 +1,93 @@
+.dock {
+  position: fixed;
+  inset-inline: 12px;
+  bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  z-index: 65;
+  max-width: 680px;
+  margin-inline: auto;
+  pointer-events: none;
+}
+.bar {
+  display: flex;
+  height: 78px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 28px;
+  background: color-mix(in srgb, var(--bg-card) 97%, transparent);
+  box-shadow: 0 10px 24px #0a0a1426;
+  backdrop-filter: blur(16px);
+  pointer-events: auto;
+  isolation: isolate;
+}
+.item {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  position: relative;
+  color: var(--text-muted);
+  touch-action: manipulation;
+  border-radius: 24px;
+  outline-offset: 3px;
+}
+.icon {
+  width: 40px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border: 3.5px solid transparent;
+  border-radius: 50%;
+  transition:
+    transform 0.28s cubic-bezier(0.22, 0.68, 0, 1),
+    width 0.28s,
+    height 0.28s,
+    background 0.28s;
+  box-sizing: border-box;
+  flex-shrink: 0;
+}
+.label {
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0;
+  margin-top: 2px;
+  white-space: nowrap;
+}
+.item[aria-current="page"] {
+  color: var(--accent);
+}
+.item[aria-current="page"] .icon {
+  width: 56px;
+  height: 56px;
+  transform: translateY(-12px);
+  background: linear-gradient(135deg, #7222e3, #ff55c2);
+  border-color: white;
+  box-shadow: 0 6px 16px 1px #7222e34d;
+  color: white;
+}
+.item[aria-current="page"] .label {
+  font-weight: 800;
+  transform: translateY(-10px);
+  margin-top: 0;
+}
+.item:focus-visible {
+  outline: 3px solid var(--accent);
+}
+:global(body:has([data-mobile-navigation]) .ft-footer) {
+  padding-bottom: calc(112px + env(safe-area-inset-bottom, 0px));
+}
+@media (min-width: 768px) {
+  .dock {
+    display: none;
+  }
+  :global(body:has([data-mobile-navigation]) .ft-footer) {
+    padding-bottom: 48px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .icon {
+    transition: none;
+  }
+}

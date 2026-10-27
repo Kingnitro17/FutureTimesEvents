@@ -63,6 +63,7 @@ export default function Navbar() {
       opener?.focus();
     };
   }, [open]);
+  if (pathname === "/welcome") return null;
   return (
     <>
       <a className="ft-skip" href="#main-content">

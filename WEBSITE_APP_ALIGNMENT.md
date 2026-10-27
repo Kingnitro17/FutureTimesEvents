@@ -89,3 +89,16 @@ final results are recorded in the delivery message. Mobile browser checks covere
 login, recovery, invalid links and map selection/filter/direction links. Signed-in
 wallet/staff mutations require a real authorised account and configured server key
 for end-to-end testing; no authentication bypass or fabricated account was used.
+
+
+## Web companion features — 27 October 2026
+
+The homepage displays the six supplied service assets. Event hearts use event_likes; the new /community page lists the signed-in user’s likes and follows from user_follows. Saved events remain separate. Organiser follows use the deployed two-column follower_id/following_id conflict key.
+
+The web scanner calls scan_web_ticket through the server’s authenticated session and does not need a service-role key. It accepts hashed web QR credentials and exact stored legacy app QR payloads without a replacement hash; it rejects reference-only codes, inactive profiles, unrelated staff, duplicate admission, closed events and invalid ticket status. It locks the ticket before check-in and records scans. Reissued credentials supersede the stored legacy QR. The existing mobile validation RPC is unchanged.
+
+Event menu orders call the new authenticated place_web_venue_order RPC. It locks stock, prices against menu_items, and uses the client-generated request UUID for idempotency. Orders are pending; the web UI does not collect payment or mark an order paid. Existing app order functions are unchanged.
+
+Map pins use the app’s OpenStreetMap tiles; driving previews use the same OSRM service with a 10-second timeout. Live navigation opens Google Maps, Apple Maps or Waze. Route previews need the user to permit location access. Tap & Go uses its official website handoff and a copyable destination: the app reference still marks its custom ride URI as provisional, so web does not claim a confirmed booking or invent a fare.
+
+The four generated Supabase migrations are mirrored in supabase/migrations. Database verification used temporary fixtures inside transactions and rolled them back. Flutter source/config/assets were not edited.

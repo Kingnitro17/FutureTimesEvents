@@ -1,4 +1,5 @@
 "use client";
+import CityOptions from "@/components/onboarding/CityOptions";
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -997,7 +998,9 @@ export default function DashboardPage() {
                     </label>
                     <label>
                       City
+                      <CityOptions id="event-city-options" />
                       <input
+                        list="event-city-options"
                         value={newEvent.city}
                         onChange={(event) =>
                           setNewEvent({ ...newEvent, city: event.target.value })

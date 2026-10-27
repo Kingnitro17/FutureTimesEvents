@@ -1,23 +1,21 @@
 "use client";
-
 import { useCallback, useEffect, useRef, useState } from "react";
+import { BrowserQRCodeReader, type IScannerControls } from "@zxing/browser";
 import {
-  BrowserMultiFormatReader,
-  type IScannerControls,
-} from "@zxing/browser";
-import { NotFoundException } from "@zxing/library";
-import {
-  AlertCircle,
   Camera,
   CheckCircle2,
+  AlertCircle,
+  XCircle,
   Loader2,
   RotateCcw,
   Wifi,
   WifiOff,
-  XCircle,
   Zap,
+  ScanLine,
+  Pause,
 } from "lucide-react";
-
+import { cleanQrPayload } from "@/lib/companion";
+import styles from "./scanner.module.css";
 export type ScanResultCode =
   | "valid_checked_in"
   | "already_checked_in"
@@ -29,7 +27,6 @@ export type ScanResultCode =
   | "invalid_token"
   | "invalid_status"
   | "error";
-
 export interface ScanResult {
   result: ScanResultCode;
   ticketNumber?: string;
@@ -38,506 +35,416 @@ export interface ScanResult {
   gate?: string;
   scanId?: string;
 }
-
-interface CameraScannerProps {
-  eventId: string;
-  gate?: string;
-  onScanComplete?: (result: ScanResult) => void;
-}
-
-const RESULT_CONFIG: Record<
-  ScanResultCode,
-  {
-    label: string;
-    sublabel: string;
-    background: string;
-    Icon: React.ComponentType<{
-      size?: number;
-      color?: string;
-      className?: string;
-      "aria-hidden"?: boolean;
-    }>;
-  }
-> = {
-  valid_checked_in: {
-    label: "ADMITTED",
-    sublabel: "Ticket accepted — welcome in.",
-    background: "#20785b",
-    Icon: CheckCircle2,
-  },
-  already_checked_in: {
-    label: "ALREADY SCANNED",
-    sublabel: "This ticket was already used.",
-    background: "#986822",
-    Icon: AlertCircle,
-  },
-  not_found: {
-    label: "INVALID",
-    sublabel: "Ticket not found in the system.",
-    background: "#a93b4f",
-    Icon: XCircle,
-  },
-  wrong_event: {
-    label: "WRONG EVENT",
-    sublabel: "This ticket belongs to a different event.",
-    background: "#a93b4f",
-    Icon: XCircle,
-  },
-  cancelled: {
-    label: "CANCELLED",
-    sublabel: "This ticket has been cancelled.",
-    background: "#a93b4f",
-    Icon: XCircle,
-  },
-  revoked: {
-    label: "REVOKED",
-    sublabel: "This ticket has been revoked.",
-    background: "#a93b4f",
-    Icon: XCircle,
-  },
-  event_not_open: {
-    label: "NOT OPEN",
-    sublabel: "Check-in is not active for this event.",
-    background: "#a93b4f",
-    Icon: XCircle,
-  },
-  invalid_token: {
-    label: "INVALID QR",
-    sublabel: "The QR code cannot be verified.",
-    background: "#a93b4f",
-    Icon: XCircle,
-  },
-  invalid_status: {
-    label: "NOT VALID",
-    sublabel: "This ticket is not in an admissible state.",
-    background: "#a93b4f",
-    Icon: XCircle,
-  },
-  error: {
-    label: "SYSTEM ERROR",
-    sublabel: "Please try again.",
-    background: "var(--accent)",
-    Icon: AlertCircle,
-  },
+const labels: Record<ScanResultCode, [string, string]> = {
+  valid_checked_in: [
+    "Welcome in.",
+    "Ticket accepted. This guest is checked in.",
+  ],
+  already_checked_in: [
+    "Already checked in.",
+    "This ticket has already been used. Don’t admit it again.",
+  ],
+  not_found: [
+    "Ticket not recognised.",
+    "Use the QR code shown in Future Times.",
+  ],
+  wrong_event: ["A different event.", "This ticket belongs to another event."],
+  cancelled: ["Ticket cancelled.", "This ticket cannot be used for entry."],
+  revoked: [
+    "Ticket revoked.",
+    "Please refer this guest to the event organiser.",
+  ],
+  event_not_open: [
+    "Check-in isn’t open.",
+    "Check the selected event and its status.",
+  ],
+  invalid_token: [
+    "QR code not recognised.",
+    "Ask the guest to open the original ticket QR.",
+  ],
+  invalid_status: [
+    "Ticket is not valid.",
+    "Please check with the event organiser.",
+  ],
+  error: [
+    "Verification unavailable.",
+    "Retry this ticket once your connection is ready.",
+  ],
 };
-
 export default function CameraScanner({
   eventId,
   gate,
   onScanComplete,
-}: CameraScannerProps) {
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const controlsRef = useRef<IScannerControls | null>(null);
-  const readerRef = useRef<BrowserMultiFormatReader | null>(null);
-  const lastTokenRef = useRef<string | null>(null);
-  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const resultTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const submittingRef = useRef(false);
-  const startingRef = useRef(false);
-  const generationRef = useRef(0);
-  const scanRequestRef = useRef<AbortController | null>(null);
-
-  const [isScanning, setIsScanning] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
-  const [scanResult, setScanResult] = useState<ScanResult | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [isOnline, setIsOnline] = useState(true);
-  const [torchOn, setTorchOn] = useState(false);
-  const [facingMode, setFacingMode] = useState<"environment" | "user">(
-    "environment",
-  );
-
+}: {
+  eventId: string;
+  gate?: string;
+  onScanComplete?: (result: ScanResult) => void;
+}) {
+  const video = useRef<HTMLVideoElement>(null),
+    controls = useRef<IScannerControls | null>(null),
+    request = useRef<AbortController | null>(null),
+    session = useRef(0),
+    starting = useRef(false),
+    processing = useRef(false),
+    paused = useRef(false),
+    last = useRef({ token: "", at: 0 }),
+    timer = useRef<ReturnType<typeof setTimeout> | null>(null),
+    callback = useRef(onScanComplete);
+  const [scanning, setScanning] = useState(false),
+    [opening, setOpening] = useState(false),
+    [busy, setBusy] = useState(false),
+    [online, setOnline] = useState(true),
+    [error, setError] = useState(""),
+    [result, setResult] = useState<ScanResult | null>(null),
+    [torch, setTorch] = useState(false),
+    [devices, setDevices] = useState<MediaDeviceInfo[]>([]),
+    [device, setDevice] = useState("");
   useEffect(() => {
-    const updateOnlineState = () => setIsOnline(navigator.onLine);
-    updateOnlineState();
-    window.addEventListener("online", updateOnlineState);
-    window.addEventListener("offline", updateOnlineState);
-    return () => {
-      window.removeEventListener("online", updateOnlineState);
-      window.removeEventListener("offline", updateOnlineState);
-    };
+    callback.current = onScanComplete;
+  }, [onScanComplete]);
+  const stop = useCallback(() => {
+    session.current++;
+    request.current?.abort();
+    controls.current?.stop();
+    controls.current = null;
+    const stream = video.current?.srcObject;
+    if (stream instanceof MediaStream)
+      stream.getTracks().forEach((track) => track.stop());
+    if (video.current) video.current.srcObject = null;
+    starting.current = false;
+    processing.current = false;
+    paused.current = false;
+    if (timer.current) clearTimeout(timer.current);
+    setScanning(false);
+    setOpening(false);
+    setBusy(false);
+    setTorch(false);
   }, []);
-
-  const submitScan = useCallback(
-    async (token: string) => {
-      if (!isOnline) {
+  useEffect(() => {
+    const update = () => {
+      setOnline(navigator.onLine);
+      if (!navigator.onLine) stop();
+    };
+    update();
+    window.addEventListener("online", update);
+    window.addEventListener("offline", update);
+    const hide = () => {
+      if (document.visibilityState === "hidden") stop();
+    };
+    document.addEventListener("visibilitychange", hide);
+    return () => {
+      window.removeEventListener("online", update);
+      window.removeEventListener("offline", update);
+      document.removeEventListener("visibilitychange", hide);
+      stop();
+    };
+  }, [stop]);
+  const submit = useCallback(
+    async (raw: string, generation: number) => {
+      if (
+        processing.current ||
+        paused.current ||
+        !navigator.onLine ||
+        generation !== session.current
+      )
+        return;
+      let token: string;
+      try {
+        token = cleanQrPayload(raw);
+      } catch (e) {
+        paused.current = true;
         setError(
-          "No network connection. Check-in always requires live server verification.",
+          e instanceof Error ? e.message : "Use the original ticket QR code.",
         );
         return;
       }
-      if (submittingRef.current) return;
-
-      const request = new AbortController();
-      scanRequestRef.current = request;
-      submittingRef.current = true;
-      setIsLoading(true);
-      setError(null);
-      setScanResult(null);
-
+      if (last.current.token === token && Date.now() - last.current.at < 3000)
+        return;
+      last.current = { token, at: Date.now() };
+      processing.current = true;
+      setBusy(true);
+      setError("");
+      setResult(null);
+      const controller = new AbortController();
+      request.current = controller;
+      const timeout = setTimeout(() => controller.abort(), 15000);
       try {
         const response = await fetch("/api/scan", {
-          signal: request.signal,
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ qrToken: token, eventId, gate }),
+          signal: controller.signal,
         });
-        const result = (await response.json()) as ScanResult & {
-          error?: string;
-        };
-        if (request.signal.aborted) return;
-
-        if (!response.ok) {
-          throw new Error(
-            result.error ?? "The check-in server rejected this request.",
+        const body = await response.json().catch(() => null);
+        if (generation !== session.current) return;
+        if (!response.ok)
+          throw Error(
+            body?.error || "The ticket could not be verified. Please retry.",
           );
-        }
-
-        setScanResult(result);
-        onScanComplete?.(result);
-
-        if (navigator.vibrate) {
+        if (!body || !(body.result in labels))
+          throw Error(
+            "The scanner received an incomplete response. Please retry.",
+          );
+        setResult(body);
+        paused.current = true;
+        callback.current?.(body);
+        if (navigator.vibrate)
           navigator.vibrate(
-            result.result === "valid_checked_in"
-              ? [100, 50, 100]
-              : result.result === "already_checked_in"
-                ? [200, 100, 200]
-                : 500,
+            body.result === "valid_checked_in" ? 80 : [120, 80, 120],
           );
+        timer.current = setTimeout(() => {
+          paused.current = false;
+          setResult(null);
+        }, 2500);
+      } catch (e) {
+        if (generation === session.current) {
+          last.current = { token: "", at: 0 };
+          setError(
+            controller.signal.aborted
+              ? "Verification timed out. Retry the same ticket; it will not be admitted twice."
+              : e instanceof Error
+                ? e.message
+                : "Connection failed. Retry this ticket.",
+          );
+          paused.current = true;
         }
-
-        if (resultTimerRef.current) clearTimeout(resultTimerRef.current);
-        resultTimerRef.current = setTimeout(() => {
-          setScanResult(null);
-          lastTokenRef.current = null;
-        }, 4000);
-      } catch (scanError) {
-        if (request.signal.aborted) return;
-        setError(
-          scanError instanceof Error
-            ? scanError.message
-            : "Network error. Please try again.",
-        );
       } finally {
-        if (!request.signal.aborted) {
-          submittingRef.current = false;
-          setIsLoading(false);
+        clearTimeout(timeout);
+        if (generation === session.current) {
+          processing.current = false;
+          setBusy(false);
         }
       }
     },
-    [eventId, gate, isOnline, onScanComplete],
+    [eventId, gate],
   );
-
-  const stopScanning = useCallback(() => {
-    generationRef.current++;
-    startingRef.current = false;
-    scanRequestRef.current?.abort();
-    scanRequestRef.current = null;
-    controlsRef.current?.stop();
-    controlsRef.current = null;
-    readerRef.current = null;
-
-    const stream = videoRef.current?.srcObject;
-    if (stream instanceof MediaStream) {
-      stream.getTracks().forEach((track) => track.stop());
-    }
-    if (videoRef.current) videoRef.current.srcObject = null;
-
-    if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
-    if (resultTimerRef.current) clearTimeout(resultTimerRef.current);
-    submittingRef.current = false;
-    lastTokenRef.current = null;
-    setIsScanning(false);
-    setIsLoading(false);
-    setScanResult(null);
-    setTorchOn(false);
-  }, []);
-
-  const startScanning = useCallback(
-    async (requestedFacingMode: "environment" | "user" = facingMode) => {
-      if (!isOnline) {
-        setError("Reconnect to the internet before starting the scanner.");
+  const start = useCallback(
+    async (selectedDevice = device) => {
+      if (starting.current || controls.current) return;
+      if (!navigator.mediaDevices?.getUserMedia) {
+        setError(
+          "Camera access needs HTTPS and a supported browser. You can also use handheld input.",
+        );
         return;
       }
-      if (!videoRef.current || controlsRef.current || startingRef.current)
+      if (!navigator.onLine) {
+        setError("Reconnect before starting check-in.");
         return;
-      startingRef.current = true;
-      const generation = ++generationRef.current;
-
-      setError(null);
-      setScanResult(null);
-
+      }
+      starting.current = true;
+      setOpening(true);
+      setError("");
+      setResult(null);
+      paused.current = false;
+      const generation = ++session.current;
+      const reader = new BrowserQRCodeReader(undefined, {
+        delayBetweenScanAttempts: 100,
+        delayBetweenScanSuccess: 300,
+      });
       try {
-        const reader = new BrowserMultiFormatReader(undefined, {
-          delayBetweenScanAttempts: 120,
-          delayBetweenScanSuccess: 500,
-        });
-        readerRef.current = reader;
-
-        const controls = await reader.decodeFromConstraints(
+        const active = await reader.decodeFromConstraints(
           {
-            video: {
-              facingMode: requestedFacingMode,
-              width: { ideal: 1280 },
-              height: { ideal: 720 },
-            },
+            audio: false,
+            video: selectedDevice
+              ? {
+                  deviceId: { exact: selectedDevice },
+                  width: { ideal: 1280 },
+                  height: { ideal: 720 },
+                }
+              : {
+                  facingMode: { ideal: "environment" },
+                  width: { ideal: 1280 },
+                  height: { ideal: 720 },
+                },
           },
-          videoRef.current,
-          (result, decodeError) => {
-            if (generation !== generationRef.current) return;
-            if (result) {
-              const token = result.getText();
-              if (
-                token &&
-                token !== lastTokenRef.current &&
-                !submittingRef.current
-              ) {
-                lastTokenRef.current = token;
-                if (debounceTimerRef.current)
-                  clearTimeout(debounceTimerRef.current);
-                debounceTimerRef.current = setTimeout(() => {
-                  lastTokenRef.current = null;
-                }, 5000);
-                void submitScan(token);
-              }
-              return;
-            }
-
-            if (decodeError && !(decodeError instanceof NotFoundException)) {
-              // Partial/moving QR codes commonly cause transient decode errors.
-              // Continuous decoding remains active until a clean frame appears.
-            }
+          video.current!,
+          (barcode) => {
+            if (barcode) void submit(barcode.getText(), generation);
           },
         );
-
-        if (generation !== generationRef.current) {
-          controls.stop();
+        if (generation !== session.current) {
+          active.stop();
           return;
         }
-        startingRef.current = false;
-        controlsRef.current = controls;
-        setIsScanning(true);
-      } catch (cameraError) {
-        if (generation !== generationRef.current) return;
-        startingRef.current = false;
-        controlsRef.current?.stop();
-        controlsRef.current = null;
-        readerRef.current = null;
-        setIsScanning(false);
-
-        const message =
-          cameraError instanceof Error
-            ? cameraError.message
-            : String(cameraError);
-        if (/permission|notallowed/i.test(message)) {
-          setError(
-            "Camera permission was denied. Allow camera access and try again.",
-          );
-        } else if (/notfound|devices/i.test(message)) {
-          setError("No camera was found on this device.");
-        } else {
-          setError(`Camera error: ${message}`);
+        controls.current = active;
+        setScanning(true);
+        const cameras = await BrowserQRCodeReader.listVideoInputDevices().catch(
+          () => [],
+        );
+        if (generation === session.current) setDevices(cameras);
+      } catch (e) {
+        if (generation !== session.current) return;
+        const name = e instanceof Error ? e.name : "";
+        setError(
+          /NotAllowed|Permission/i.test(name)
+            ? "Allow camera access in your browser, then try again."
+            : /NotFound|Overconstrained/i.test(name)
+              ? "This camera isn’t available. Choose another camera or use handheld input."
+              : /NotReadable/i.test(name)
+                ? "The camera is being used elsewhere. Close the other app and retry."
+                : "We couldn’t start the camera. Retry or use handheld input.",
+        );
+      } finally {
+        if (generation === session.current) {
+          starting.current = false;
+          setOpening(false);
         }
       }
     },
-    [facingMode, isOnline, submitScan],
+    [device, submit],
   );
-
-  const switchCamera = useCallback(() => {
-    const nextMode = facingMode === "environment" ? "user" : "environment";
-    stopScanning();
-    setFacingMode(nextMode);
-    void startScanning(nextMode);
-  }, [facingMode, startScanning, stopScanning]);
-
-  const toggleTorch = useCallback(async () => {
-    const controls = controlsRef.current;
-    if (!controls?.switchTorch) {
-      setError("Torch control is not supported by this browser or camera.");
-      return;
-    }
-
+  function resume() {
+    paused.current = false;
+    last.current = { token: "", at: 0 };
+    setError("");
+    setResult(null);
+    if (timer.current) clearTimeout(timer.current);
+  }
+  async function toggleTorch() {
     try {
-      await controls.switchTorch(!torchOn);
-      setTorchOn((current) => !current);
+      if (!controls.current?.switchTorch) throw Error();
+      await controls.current.switchTorch(!torch);
+      setTorch((value) => !value);
     } catch {
-      setError("Torch control is not available on this camera.");
+      setError(
+        "The torch is not supported by this camera. Improve the lighting or choose another camera.",
+      );
     }
-  }, [torchOn]);
-
-  useEffect(() => stopScanning, [stopScanning]);
-
-  const activeResult = scanResult ? RESULT_CONFIG[scanResult.result] : null;
-
+  }
+  const Icon =
+    result?.result === "valid_checked_in"
+      ? CheckCircle2
+      : result?.result === "already_checked_in"
+        ? AlertCircle
+        : XCircle;
   return (
-    <div className="space-y-4">
-      <div
-        className="flex items-center gap-2 text-xs font-medium"
-        role="status"
-      >
-        {isOnline ? (
-          <>
-            <Wifi size={13} className="text-emerald-500" aria-hidden />
-            <span className="text-emerald-600 dark:text-emerald-300">
-              Online — every scan is verified by the server
-            </span>
-          </>
-        ) : (
-          <>
-            <WifiOff size={13} className="text-red-500" aria-hidden />
-            <span className="font-bold text-red-500">
-              Offline — scanning is disabled
-            </span>
-          </>
-        )}
+    <div className={styles.scanner}>
+      <div className={styles.status}>
+        <span>
+          {online ? <Wifi size={14} /> : <WifiOff size={14} />}{" "}
+          {online ? "Live verification" : "Offline · admissions paused"}
+        </span>
+        <span>
+          {opening
+            ? "Opening camera…"
+            : scanning
+              ? "Camera ready"
+              : "Camera paused"}
+        </span>
       </div>
-
-      <div className="relative aspect-square max-w-xs mx-auto rounded-2xl overflow-hidden bg-black border border-[var(--border)]">
+      <div className={styles.frame}>
         <video
-          ref={videoRef}
-          className="w-full h-full object-cover"
+          ref={video}
           playsInline
           muted
           autoPlay
-          aria-label="Camera feed for ticket QR scanning"
+          aria-label="Ticket QR camera"
         />
-
-        {isScanning && !activeResult && (
-          <>
-            {[
-              "top-4 left-4 border-t-4 border-l-4",
-              "top-4 right-4 border-t-4 border-r-4",
-              "bottom-4 left-4 border-b-4 border-l-4",
-              "bottom-4 right-4 border-b-4 border-r-4",
-            ].map((className, index) => (
-              <div
-                key={index}
-                className={`absolute w-10 h-10 ${className} rounded-sm border-white`}
-                aria-hidden
-              />
-            ))}
-            <div
-              className="absolute left-4 right-4 top-1/2 h-0.5 bg-gradient-to-r from-transparent via-emerald-400 to-transparent animate-pulse"
-              aria-hidden
-            />
-          </>
-        )}
-
-        {!isScanning && !isLoading && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/65 p-6 text-center">
-            <Camera size={48} className="text-white/55 mb-3" aria-hidden />
-            <p className="text-sm text-white/75">
-              Start the scanner, then hold one ticket QR steady inside the
-              frame.
+        {!scanning && !opening && (
+          <div className={styles.idle}>
+            <ScanLine size={44} />
+            <p>
+              Hold one ticket QR inside the frame. Keep the code steady and
+              avoid screen glare.
             </p>
           </div>
         )}
-
-        {isLoading && !activeResult && (
-          <div className="absolute inset-0 flex items-center justify-center bg-black/50">
-            <Loader2
-              size={42}
-              className="text-white animate-spin"
-              aria-label="Verifying ticket"
-            />
-          </div>
-        )}
-
-        {activeResult && scanResult && (
-          <div
-            className="absolute inset-0 flex flex-col items-center justify-center text-center p-5 text-white"
-            style={{ background: activeResult.background }}
-            role="status"
-            aria-live="assertive"
-          >
-            <activeResult.Icon size={58} color="white" aria-hidden />
-            <p className="text-2xl font-black mt-3">{activeResult.label}</p>
-            {scanResult.attendeeName && (
-              <p className="text-lg font-bold mt-1">
-                {scanResult.attendeeName}
-              </p>
-            )}
-            {scanResult.ticketNumber && (
-              <p className="font-mono text-sm mt-1 text-white/85">
-                {scanResult.ticketNumber}
-              </p>
-            )}
-            <p className="text-sm mt-2 text-white/80">
-              {activeResult.sublabel}
-            </p>
-            {scanResult.result === "already_checked_in" &&
-              scanResult.checkedInAt && (
-                <p className="text-xs mt-2 text-white/70">
-                  First used{" "}
-                  {new Date(scanResult.checkedInAt).toLocaleTimeString("en-ZW")}
-                  {scanResult.gate ? ` at ${scanResult.gate}` : ""}
-                </p>
-              )}
+        {(opening || busy) && (
+          <div className={styles.processing} role="status">
+            <Loader2 size={36} className={styles.spinner} />
+            <span>{opening ? "Opening camera…" : "Verifying ticket…"}</span>
           </div>
         )}
       </div>
-
-      {error && (
+      {result && (
         <div
-          className="rounded-2xl border border-red-500/25 bg-red-500/10 p-4"
-          role="alert"
+          className={styles.result}
+          data-result={result.result}
+          role="status"
+          aria-live="assertive"
         >
-          <p className="text-sm font-medium text-red-600 dark:text-red-300">
-            {error}
-          </p>
+          <Icon size={28} />
+          <div>
+            <h3>{labels[result.result][0]}</h3>
+            {result.attendeeName && (
+              <p>
+                <strong>{result.attendeeName}</strong>
+              </p>
+            )}
+            {result.ticketNumber && <p>{result.ticketNumber}</p>}
+            <p>{labels[result.result][1]}</p>
+            {result.checkedInAt && result.result === "already_checked_in" && (
+              <p>
+                First scanned{" "}
+                {new Date(result.checkedInAt).toLocaleTimeString("en-GB", {
+                  timeZone: "Africa/Harare",
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })}{" "}
+                CAT{result.gate ? ` · ${result.gate}` : ""}
+              </p>
+            )}
+          </div>
         </div>
       )}
-
-      <div className="flex gap-3">
-        {!isScanning ? (
-          <button
-            type="button"
-            onClick={() => void startScanning()}
-            disabled={!isOnline}
-            className="btn btn-lg btn-primary flex-1 disabled:opacity-50"
-          >
-            <Camera size={18} aria-hidden />
-            Start scanner
+      {error && (
+        <div className={styles.error} role="alert">
+          {error}
+        </div>
+      )}
+      <div className={styles.controls}>
+        {!scanning ? (
+          <button disabled={!online || opening} onClick={() => void start()}>
+            <Camera size={18} />
+            {opening ? "Opening…" : "Start scanner"}
           </button>
         ) : (
           <>
-            <button
-              type="button"
-              onClick={stopScanning}
-              className="btn btn-lg btn-outline flex-1"
-            >
-              Stop
+            <button onClick={resume} disabled={busy}>
+              <RotateCcw size={16} />
+              {error ? "Retry ticket" : "Scan next"}
+            </button>
+            <button onClick={stop}>
+              <Pause size={16} />
+              Pause
             </button>
             <button
-              type="button"
               onClick={() => void toggleTorch()}
-              className="btn btn-lg btn-outline px-4"
-              aria-pressed={torchOn}
-              aria-label={torchOn ? "Turn torch off" : "Turn torch on"}
+              aria-pressed={torch}
+              aria-label={torch ? "Turn torch off" : "Turn torch on"}
             >
-              <Zap
-                size={18}
-                className={torchOn ? "fill-current" : ""}
-                aria-hidden
-              />
-            </button>
-            <button
-              type="button"
-              onClick={switchCamera}
-              className="btn btn-lg btn-outline px-4"
-              aria-label="Switch camera"
-            >
-              <RotateCcw size={18} aria-hidden />
+              <Zap size={17} />
             </button>
           </>
         )}
       </div>
-
-      {isScanning && !isLoading && !scanResult && (
-        <p className="text-center text-sm text-[var(--text-muted)]">
-          Scanning continuously — no button press is needed.
-        </p>
+      {devices.length > 1 && (
+        <label className={styles.cameraSelect}>
+          Camera
+          <select
+            value={device}
+            disabled={busy || opening}
+            onChange={(e) => {
+              const id = e.target.value;
+              stop();
+              setDevice(id);
+              void start(id);
+            }}
+          >
+            <option value="">Automatic rear camera</option>
+            {devices.map((camera, index) => (
+              <option key={camera.deviceId} value={camera.deviceId}>
+                {camera.label || `Camera ${index + 1}`}
+              </option>
+            ))}
+          </select>
+        </label>
       )}
+      <p className={styles.tips}>
+        Use the original QR from the app or website. Increase the guest’s screen
+        brightness if needed. A ticket is admitted only after the server
+        confirms it.
+      </p>
     </div>
   );
 }

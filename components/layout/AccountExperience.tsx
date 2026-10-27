@@ -26,6 +26,7 @@ const routes = [
   "/notifications",
   "/profile",
   "/saved",
+  "/community",
 ];
 export default function AccountExperience({
   children,
@@ -54,6 +55,7 @@ export default function AccountExperience({
   const links = [
     { href: "/tickets", label: "My tickets", icon: Ticket },
     { href: "/saved", label: "Saved events", icon: Bookmark },
+    { href: "/community", label: "Likes & following", icon: UserRound },
     { href: "/notifications", label: "Updates", icon: Bell },
     { href: "/profile", label: "Profile", icon: UserRound },
     { href: "/settings", label: "Settings", icon: Settings },

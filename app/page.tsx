@@ -1,6 +1,10 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Image from "next/image";
+import WelcomePrompt from "@/components/onboarding/WelcomePrompt";
+import CityDirectory from "@/components/onboarding/CityDirectory";
+import { matchesInterests } from "@/lib/discovery-preferences";
+import HomeServices from "@/components/home/HomeServices";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -131,13 +135,16 @@ function SectionHeading({
 }
 export default function HomePage() {
   const { events, loading, error, refetch } = useEvents();
-  const { city, setCity } = useDiscoveryLocation();
+  const { city, setCity, interests } = useDiscoveryLocation();
   const [query, setQuery] = useState("");
   const [date, setDate] = useState<DiscoveryDate>("upcoming");
   const [category, setCategory] = useState("all");
   const today = zimbabweToday();
   const filters = { city, query, date, category };
   const results = filterDiscovery(events, filters, today);
+  const picked = results
+    .filter((event) => matchesInterests(event, interests))
+    .slice(0, 6);
   const nationwide = filterDiscovery(events, { ...filters, city: "" }, today);
   const spotlight = [...results]
     .sort(
@@ -319,6 +326,31 @@ export default function HomePage() {
             </div>
           )}
         </section>
+        <WelcomePrompt />
+        {!loading && !error && interests.length > 0 && (
+          <section
+            className={styles.section}
+            aria-label="Events picked for you"
+          >
+            <SectionHeading
+              title="Picked for you"
+              note="Based on your interests and current discovery filters."
+              action={
+                <Link href="/welcome">
+                  Edit preferences <ArrowUpRight size={16} />
+                </Link>
+              }
+            />
+            {picked.length ? (
+              <EventRail events={picked} label="Events picked for you" />
+            ) : (
+              <p className={styles.quietEmpty}>
+                No events match your interests here yet. Explore more below or
+                change your preferences.
+              </p>
+            )}
+          </section>
+        )}
         {!loading && !error && (
           <div className={styles.discoveryColumns}>
             <section className={styles.section}>
@@ -445,6 +477,10 @@ export default function HomePage() {
             </Link>
           </div>
         </section>
+        <div className="container">
+          <CityDirectory events={nationwide} />
+        </div>
+        <HomeServices />
         <section className={styles.organise}>
           <span className={styles.organiseIcon}>
             <Ticket size={24} />

@@ -125,12 +125,11 @@ test('Liquid Lounge setup grants scoped management and multi-ticket capacity', (
   assert.doesNotMatch(liquidSetup, /DROP TABLE|TRUNCATE|DELETE FROM/);
 });
 
-test('scan API requires an active server-verified staff profile', () => {
-  assert.match(scanRoute, /\.select\(["']role, account_status["']\)/);
-  assert.match(scanRoute, /profile\.account_status !== 'active'/);
-  assert.match(scanRoute, /\.eq\(["']is_active["'], true\)/);
-  assert.match(scanRoute, /hashToken\(qrToken\)/);
-  assert.match(scanRoute, /adminClient\.rpc\(\s*["']verify_and_checkin["']/);
+test('scan API requires a server-verified session and independently authorised scan-once RPC', () => {
+ const webScan=read('supabase/migrations/20261027083500_web_scan_ticket.sql');
+ assert.match(scanRoute,/server.auth.getUser\(\)/);assert.match(scanRoute,/server.rpc\(["']scan_web_ticket["']/);
+ assert.match(webScan,/account_status='active'/);assert.match(webScan,/user_id=v_user AND is_active=true/);assert.match(webScan,/FOR UPDATE/);assert.match(webScan,/extensions.digest\(v_clean,'sha256'\)/);assert.match(webScan,/FROM PUBLIC,anon/);
+ assert.doesNotMatch(scanRoute,/SUPABASE_SERVICE_ROLE_KEY|attendee_email|attendee_phone/);
 });
 
 test('Supabase clients have no silent live-production fallback', () => {

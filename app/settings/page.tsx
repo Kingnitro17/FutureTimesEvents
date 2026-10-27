@@ -1,4 +1,5 @@
 "use client";
+import CityOptions from "@/components/onboarding/CityOptions";
 import { useState } from "react";
 import { UserRound, LockKeyhole, Bell, Moon } from "lucide-react";
 import Link from "next/link";
@@ -78,6 +79,9 @@ export default function SettingsPage() {
       <div className="container max-w-5xl py-8">
         <span className="ft-eyebrow">YOUR ACCOUNT, YOUR WAY</span>
         <h1 className="mt-2">Settings</h1>
+        <Link href="/welcome?next=/settings" className="btn btn-outline mt-4">
+          Discovery interests & preferred city
+        </Link>
         <p className="text-[var(--text-muted)] mt-3 mb-8">
           Manage the profile you use across Future Times.
         </p>
@@ -115,9 +119,11 @@ export default function SettingsPage() {
             </label>
             <label>
               Location
+              <CityOptions id="profile-city-options" />
               <input
                 className="input"
                 maxLength={150}
+                list="profile-city-options"
                 value={location}
                 onChange={(e) => update("location", e.target.value)}
                 placeholder="Harare, Zimbabwe"

@@ -374,12 +374,15 @@ export default function CheckInPage() {
     )
       return;
     manualBusy.current = true;
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 15000);
     setManualError("");
     setManualLoading(true);
     setManualResult(null);
 
     try {
       const response = await fetch("/api/scan", {
+        signal: controller.signal,
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -404,6 +407,7 @@ export default function CheckInPage() {
       setManualResult(failure);
       handleScanResult(failure);
     } finally {
+      window.clearTimeout(timeout);
       manualBusy.current = false;
       setManualLoading(false);
     }
@@ -714,7 +718,7 @@ export default function CheckInPage() {
                         onChange={(e) => setManualInput(e.target.value)}
                         placeholder="Ready for a QR scan"
                         autoComplete="off"
-                        maxLength={256}
+                        maxLength={4096}
                         disabled={manualLoading || !eventOpen || !isOnline}
                       />
                       <button

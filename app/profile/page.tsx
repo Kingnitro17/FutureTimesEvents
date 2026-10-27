@@ -342,6 +342,11 @@ export default function ProfilePage() {
           ))}
         </motion.div>
 
+        <div className="container">
+          <Link href="/community" className="btn btn-outline">
+            Your likes & following
+          </Link>
+        </div>
         {/* ── Tabs ── */}
         <motion.div {...fadeUp(0.2)} className="flex gap-4">
           {tabs.map((tab) => (

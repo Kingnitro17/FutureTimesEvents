@@ -568,6 +568,8 @@ export interface Database {
     };
 
     Functions: {
+      scan_web_ticket:{Args:{p_qr_payload:string;p_event_id:string;p_gate?:string|null};Returns:Json};
+      place_web_venue_order:{Args:{p_event_id:string;p_items:Json;p_request_id:string;p_note?:string|null};Returns:string};
       get_checkin_stats: {
         Args: {
           p_event_id: string;

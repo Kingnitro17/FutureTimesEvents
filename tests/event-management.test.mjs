@@ -355,6 +355,10 @@ test("the create form saves a validated owned draft and keeps errors recoverable
         __esModule: true,
         default: { success: () => {}, error: () => {} },
       },
+      "@/components/onboarding/CityOptions": {
+        __esModule: true,
+        default: () => null,
+      },
       "@/lib/auth-context": {
         useAuth: () => ({
           user: { id: "owner", name: "Test owner" },

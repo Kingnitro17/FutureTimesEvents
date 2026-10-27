@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import {
   filterDiscovery,
@@ -8,6 +8,7 @@ import {
   type DiscoveryDate,
 } from "@/lib/home-discovery";
 import { Navigation } from "lucide-react";
+import { ZIMBABWE_LOCATIONS, nearestLocation } from "@/lib/zimbabwe-locations";
 import { useEvents } from "@/lib/useEvents";
 import { isValidCoordinates } from "@/lib/geography";
 
@@ -18,50 +19,9 @@ const EventsMap = dynamic(() => import("@/components/events/EventsMap"), {
 const DEFAULT_CENTER: [number, number] = [-19.0154, 29.1549]; // Zimbabwe center
 
 // City detection based on coordinates (simplified reverse geocoding for Zimbabwe)
-const detectCity = (lat: number, lng: number): string => {
-  // Harare region
-  if (lat >= -17.9 && lat <= -17.7 && lng >= 30.9 && lng <= 31.2)
-    return "Harare";
-  // Bulawayo region
-  if (lat >= -20.3 && lat <= -20.1 && lng >= 28.4 && lng <= 28.7)
-    return "Bulawayo";
-  // Mutare region
-  if (lat >= -19.0 && lat <= -18.8 && lng >= 32.5 && lng <= 32.8)
-    return "Mutare";
-  // Gweru region
-  if (lat >= -19.5 && lat <= -19.3 && lng >= 29.7 && lng <= 30.0)
-    return "Gweru";
-  // Masvingo region
-  if (lat >= -20.1 && lat <= -19.9 && lng >= 30.7 && lng <= 31.0)
-    return "Masvingo";
-  // Kadoma region
-  if (lat >= -18.4 && lat <= -18.2 && lng >= 29.0 && lng <= 29.3)
-    return "Kadoma";
-  // Bindura region
-  if (lat >= -17.4 && lat <= -17.2 && lng >= 31.2 && lng <= 31.5)
-    return "Bindura";
-  // Shamva region
-  if (lat >= -17.4 && lat <= -17.2 && lng >= 31.4 && lng <= 31.7)
-    return "Shamva";
-  // Marondera region
-  if (lat >= -18.2 && lat <= -18.0 && lng >= 31.4 && lng <= 31.7)
-    return "Marondera";
-  // Chinhoyi region
-  if (lat >= -17.4 && lat <= -17.2 && lng >= 30.0 && lng <= 30.3)
-    return "Chinhoyi";
-
-  return "Your Area";
-};
-
-const CITIES = [
-  { name: "Harare", lat: -17.8216, lng: 31.0492 },
-  { name: "Bulawayo", lat: -20.15, lng: 28.5833 },
-  { name: "Mutare", lat: -18.9728, lng: 32.6693 },
-  { name: "Gweru", lat: -19.45, lng: 29.8167 },
-  { name: "Shamva", lat: -17.3116, lng: 31.5756 },
-  { name: "Bindura", lat: -17.3019, lng: 31.3306 },
-  { name: "Victoria Falls", lat: -17.9333, lng: 25.8333 },
-];
+const detectCity = (lat: number, lng: number) =>
+  nearestLocation(lat, lng)?.name ?? "Your area";
+const CITIES = ZIMBABWE_LOCATIONS;
 
 type LocationStatus =
   | "idle"
@@ -74,14 +34,25 @@ type LocationStatus =
 
 export default function MapPage() {
   const { events, loading, error } = useEvents();
+  const [selectedEventId, setSelectedEventId] = useState("");
+  const [date, setDate] = useState<DiscoveryDate | "all">("upcoming");
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("event");
+    if (id) {
+      const timer = window.setTimeout(() => {
+        setSelectedEventId(id);
+        setDate("all");
+      }, 0);
+      return () => clearTimeout(timer);
+    }
+  }, []);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("all");
-  const [date, setDate] = useState<DiscoveryDate>("upcoming");
   const [price, setPrice] = useState("all");
   const filtered = filterDiscovery(
     events,
-    { query, category, date, city: "" },
-    zimbabweToday(),
+    { query, category, date: date === "all" ? "upcoming" : date, city: "" },
+    date === "all" ? "0001-01-01" : zimbabweToday(),
   ).filter(
     (e) => price === "all" || (price === "free" ? e.price === 0 : e.price > 0),
   );
@@ -167,6 +138,30 @@ export default function MapPage() {
           Find events across Zimbabwe. Pick a pin and plan your way there.
         </p>
         <div className="map-filters">
+          <label className="sr-only" htmlFor="map-city">
+            City or town
+          </label>
+          <select
+            id="map-city"
+            className="input"
+            value={
+              CITIES.some((city) => city.name === selectedCityName)
+                ? selectedCityName
+                : ""
+            }
+            onChange={(e) => {
+              const city = CITIES.find((city) => city.name === e.target.value);
+              setSelectedCityName(city?.name ?? "Zimbabwe");
+              setSelectedCenter(city ? [city.lat, city.lng] : DEFAULT_CENTER);
+            }}
+          >
+            <option value="">All Zimbabwe · choose a city</option>
+            {CITIES.map((city) => (
+              <option key={city.name} value={city.name}>
+                {city.name} · {city.province}
+              </option>
+            ))}
+          </select>
           <input
             className="input"
             type="search"
@@ -192,9 +187,10 @@ export default function MapPage() {
             className="input"
             aria-label="Event dates"
             value={date}
-            onChange={(e) => setDate(e.target.value as DiscoveryDate)}
+            onChange={(e) => setDate(e.target.value as DiscoveryDate | "all")}
           >
             <option value="upcoming">Upcoming</option>
+            <option value="all">All dates</option>
             <option value="today">Today</option>
             <option value="this_week">Next 7 days</option>
             <option value="this_month">This month</option>
@@ -273,7 +269,7 @@ export default function MapPage() {
                 {isLocating ? "Locating..." : "My Location"}
               </button>
 
-              {CITIES.map((city) => (
+              {CITIES.filter((city) => city.major).map((city) => (
                 <button
                   key={city.name}
                   onClick={() => {
@@ -306,6 +302,8 @@ export default function MapPage() {
         </div>
 
         <EventsMap
+          key={selectedEventId}
+          selectedEventId={selectedEventId}
           events={filtered}
           title=""
           subtitle=""

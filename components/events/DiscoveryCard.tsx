@@ -3,6 +3,7 @@ import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { MapPin, Music2, ArrowUpRight, Bookmark } from "lucide-react";
+import EventLike from "./EventLike";
 import { useSavedEvent } from "@/lib/useSavedEvent";
 import type { Event } from "@/types";
 import styles from "@/app/home.module.css";
@@ -61,6 +62,9 @@ export default function DiscoveryCard({
           </div>
         </div>
       </Link>
+      <div style={{ padding: "0 12px 8px" }}>
+        <EventLike eventId={event.id} compact />
+      </div>
       <button
         className={styles.saveButton}
         aria-label={`${saved ? "Unsave" : "Save"} ${event.title}`}
