@@ -1,0 +1,141 @@
+.marker {
+  border: 0;
+  background: transparent;
+  border-radius: 50%;
+}
+
+.pin {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  border: 3px solid white;
+  border-radius: 50%;
+  background: var(--grad-primary);
+  box-shadow: 0 4px 16px #11182740;
+  transition: box-shadow 160ms ease;
+}
+
+.fallback,
+.image {
+  position: absolute;
+  inset: 3px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+}
+
+.fallback {
+  display: grid;
+  place-items: center;
+  background: var(--bg-card);
+  color: var(--accent);
+  font: 700 20px var(--font-display), sans-serif;
+}
+
+.image {
+  object-fit: cover;
+  object-position: center;
+}
+
+.selected,
+.marker:focus-visible .pin {
+  box-shadow: 0 0 0 3px var(--accent), 0 4px 16px #11182740;
+}
+
+.marker:focus-visible {
+  outline: none;
+}
+
+.count {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  display: grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 4px;
+  border: 2px solid white;
+  border-radius: 999px;
+  background: var(--accent);
+  color: white;
+  font: 700 12px var(--font-body), sans-serif;
+}
+
+.directions {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+}
+
+.field {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.select {
+  position: relative;
+}
+
+.select select {
+  width: 100%;
+  min-height: 48px;
+  appearance: none;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 8px 40px 8px 16px;
+  background: var(--bg-card);
+  color: var(--text);
+  font-size: 16px;
+}
+
+.select svg {
+  position: absolute;
+  top: 50%;
+  right: 16px;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.openDirections {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 8px 24px;
+  border-radius: 12px;
+  background:
+    linear-gradient(#00000047, #00000047),
+    var(--grad-primary);
+  color: white;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.select select:focus-visible,
+.openDirections:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+
+@media (max-width: 640px) {
+  .field {
+    flex: 1 1 144px;
+  }
+
+  .openDirections {
+    flex-basis: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pin {
+    transition: none;
+  }
+}

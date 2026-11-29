@@ -15,6 +15,7 @@ import { haversineKm, isValidCoordinates } from "@/lib/geography";
 import EventDirections from "./EventDirections";
 import { eventMapLocation, eventMapDestination } from "@/lib/event-map";
 import styles from "@/components/companion/companion.module.css";
+import mapStyles from "./event-map.module.css";
 import type { Event } from "@/types";
 const CENTER: [number, number] = [-19.0154, 29.1549];
 interface Props {
@@ -43,32 +44,22 @@ function FocusEvent({ event }: { event: Event | undefined }) {
   return null;
 }
 function marker(event: Event, selected: boolean, count = 1) {
-  // Match Flutter CategoryColors.forCategory, including singular category names.
-  const category = event.category.toLowerCase().trim();
-  const color = /music|concert/.test(category)
-    ? "#8B5CF6"
-    : /sport|game/.test(category)
-      ? "#10B981"
-      : /food|drink/.test(category)
-        ? "#F59E0B"
-        : /night|club/.test(category)
-          ? "#3B82F6"
-          : /expo|business|conference/.test(category)
-            ? "#EF4444"
-            : /art|culture/.test(category)
-              ? "#EC4899"
-              : "#64748B";
   const node = document.createElement("div");
-  node.className = `ft-map-pin ${selected ? "selected" : ""}`;
-  node.style.borderColor = color;
-  node.textContent = count > 1 ? String(count) : event.title.charAt(0);
-  if (event.image && count === 1) {
+  node.className = `${mapStyles.pin} ${selected ? mapStyles.selected : ""}`;
+  node.setAttribute("aria-hidden", "true");
+  const fallback = document.createElement("span");
+  fallback.className = mapStyles.fallback;
+  fallback.textContent = event.title.trim().charAt(0).toUpperCase() || "F";
+  node.append(fallback);
+  if (event.image) {
     try {
       const url = new URL(event.image, window.location.origin);
       if (["https:", "http:"].includes(url.protocol)) {
         const img = document.createElement("img");
+        img.className = mapStyles.image;
         img.src = url.href;
         img.alt = "";
+        img.draggable = false;
         img.onerror = () => img.remove();
         node.append(img);
       }
@@ -76,11 +67,18 @@ function marker(event: Event, selected: boolean, count = 1) {
       /* Keep the initial fallback. */
     }
   }
+  if (count > 1) {
+    const badge = document.createElement("span");
+    badge.className = mapStyles.count;
+    badge.textContent = String(count);
+    node.append(badge);
+  }
   return L.divIcon({
-    className: "ft-map-marker",
+    className: mapStyles.marker,
     html: node,
-    iconSize: [48, 48],
-    iconAnchor: [24, 48],
+    iconSize: [56, 56],
+    iconAnchor: [28, 28],
+    tooltipAnchor: [0, -32],
   });
 }
 export default function EventsMap({
@@ -128,7 +126,11 @@ export default function EventsMap({
     minutes: number;
     error: string;
   }>({ eventId: "", positions: [], km: 0, minutes: 0, error: "" });
-  const origin = userLocation ?? localOrigin;
+  const candidateOrigin = userLocation ?? localOrigin;
+  const origin =
+    candidateOrigin && isValidCoordinates(...candidateOrigin)
+      ? candidateOrigin
+      : null;
   const originLat = origin?.[0],
     originLng = origin?.[1],
     targetLat = selected?.lat,
@@ -159,7 +161,10 @@ export default function EventsMap({
           !result ||
           !Number.isFinite(result.distance) ||
           !Number.isFinite(result.duration) ||
+          result.distance < 0 ||
+          result.duration < 0 ||
           !Array.isArray(result.geometry?.coordinates) ||
+          result.geometry.coordinates.length < 2 ||
           result.geometry.coordinates.length > 100000
         )
           throw Error("invalid route");
@@ -213,8 +218,8 @@ export default function EventsMap({
     if (!selected || selected.approximate) return;
     const id = selected.id;
     setRouteAttempt((n) => n + 1);
+    setRoute({ eventId: "", positions: [], km: 0, minutes: 0, error: "" });
     if (origin) {
-      setRoute({ eventId: "", positions: [], km: 0, minutes: 0, error: "" });
       setRequested(id);
       return;
     }
@@ -239,6 +244,15 @@ export default function EventsMap({
           )
         )
           setLocalOrigin([position.coords.latitude, position.coords.longitude]);
+        else
+          setRoute({
+            eventId: id,
+            positions: [],
+            km: 0,
+            minutes: 0,
+            error:
+              "Your location wasn’t available. Open directions to set a starting point manually.",
+          });
       },
       () =>
         setRoute({
@@ -262,10 +276,13 @@ export default function EventsMap({
           <p className="text-sm text-[var(--text-muted)]">{subtitle}</p>
         </div>
       )}
-      {points.some((event) => event.approximate) && (
+      {(points.some((event) => event.approximate) ||
+        groups.some((event) => event.mapCount > 1)) && (
         <p className="px-4 py-3 text-sm text-[var(--text-muted)]">
-          Area locations are approximate. Numbered pins contain multiple events;
-          choose an event below for venue details.
+          {points.some((event) => event.approximate) &&
+            "Area locations are approximate. "}
+          {groups.some((event) => event.mapCount > 1) &&
+            "A number beside an event image means more events at that location. Choose an event below for details."}
         </p>
       )}
       <div className={`${heightClass} relative isolate`}>
@@ -295,7 +312,10 @@ export default function EventsMap({
               key={event.id}
               position={[event.lat!, event.lng!]}
               icon={marker(event, event.id === selectedId, event.mapCount)}
-              title={event.title}
+              title={`${event.title}${event.mapCount > 1 ? ` · ${event.mapCount} events at this location` : ""}`}
+              alt={event.title}
+              keyboard
+              zIndexOffset={event.id === selectedId ? 1000 : 0}
               eventHandlers={{ click: () => setSelectedId(event.id) }}
             >
               <Tooltip>
@@ -347,21 +367,18 @@ export default function EventsMap({
               View event
             </Link>
             {!selected.approximate && (
-              <button className="btn btn-primary" onClick={previewRoute}>
+              <button className="btn btn-outline" onClick={previewRoute}>
                 Preview driving route
               </button>
             )}
             {(!selected.approximate ||
+              selected.address.trim() ||
               (selected.venue &&
                 !/^(venue to be announced|to be confirmed|tba)$/i.test(
                   selected.venue.trim(),
                 ))) && (
               <EventDirections
-                destination={eventMapDestination(
-                  selected.approximate
-                    ? { ...selected, lat: null, lng: null }
-                    : selected,
-                )}
+                destination={eventMapDestination(selected)}
                 origin={origin ?? undefined}
               />
             )}

@@ -12,6 +12,7 @@ const groups = {
     { href: "/dashboard", label: "Organiser dashboard" },
   ],
   "Your Future Times": [
+    { href: "/download", label: "Download Android app" },
     { href: "/profile", label: "My profile" },
     { href: "/settings", label: "Account settings" },
     { href: "/privacy-policy", label: "Privacy policy" },

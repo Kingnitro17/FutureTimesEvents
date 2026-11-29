@@ -1295,3 +1295,26 @@ img {
 .recovery-footer { display:flex;justify-content:center;align-items:flex-start;gap:8px;border-top:1px solid var(--border);padding-top:24px;color:var(--text-muted);font-size:11px;line-height:1.5; }
 .recovery-footer svg { flex-shrink:0; }
 .recovery-card :is(button,a):focus-visible { outline:2px solid var(--accent);outline-offset:4px; }
+
+/* Android download stays visible without covering mobile navigation or checkout. */
+.ft-header-download { flex-shrink:0; white-space:nowrap; padding-inline:16px; }
+.ft-android-download.ft-button-primary { background:linear-gradient(#00000047,#00000047),var(--grad-primary); }
+.ft-app-strip { display:none; }
+.ft-menu-download { display:grid; gap:8px; margin:24px 0; }
+.ft-menu-download>a:last-child { display:flex; align-items:center; justify-content:center; min-height:44px; font-size:14px; color:var(--accent); text-decoration:underline; text-underline-offset:4px; }
+@media(max-width:1200px) {
+  .ft-header .ft-desktop-nav { display:none; }
+}
+@media(max-width:760px) {
+  :root:has(.ft-header[data-app-promo="true"]) { --nav-h:120px; }
+  .ft-header .ft-header-inner { height:56px; }
+  .ft-header-download { display:none; }
+  .ft-app-strip { display:block; background:linear-gradient(#00000047,#00000047),var(--grad-primary); color:white; }
+  .ft-app-strip-inner { display:flex; align-items:center; justify-content:space-between; gap:16px; height:64px; padding-block:8px; }
+  .ft-app-strip-copy { display:flex; flex-direction:column; justify-content:center; gap:2px; min-height:48px; min-width:0; color:white; }
+  .ft-app-strip-copy strong { font-size:14px; line-height:1.3; }
+  .ft-app-strip-copy span { font-size:12px; line-height:1.4; }
+  .ft-app-strip-button { display:inline-flex; flex-shrink:0; align-items:center; justify-content:center; gap:8px; min-height:48px; padding:8px 16px; border-radius:12px; background:white; color:#533885; font-size:14px; font-weight:700; box-shadow:var(--shadow-sm); }
+  .ft-app-strip :is(a,button):focus-visible { outline-color:white; outline-offset:3px; }
+  .ft-app-strip-button:focus-visible { outline:3px solid var(--text); outline-offset:-5px; }
+}

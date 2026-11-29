@@ -45,13 +45,41 @@ test("navigation encodes venues and propagates travel mode and supplied origin",
   assert.equal(
     new URL(
       directionsHref("Venue & city", "transit", "apple"),
-    ).searchParams.get("daddr"),
+    ).searchParams.get("destination"),
     "Venue & city",
   );
   assert.equal(
     new URL(directionsHref("-17.8,31.0", "driving", "waze")).hostname,
     "waze.com",
   );
+});
+test("navigation keeps cycling on Apple Maps and requests Google navigation without requiring location permission", () => {
+  const apple = new URL(
+    directionsHref("Venue & city", "bicycling", "apple", [-17.7, 31.1]),
+  );
+  assert.equal(apple.pathname, "/directions");
+  assert.equal(apple.searchParams.get("mode"), "cycling");
+  assert.equal(apple.searchParams.get("source"), "-17.7,31.1");
+  const google = new URL(directionsHref("Venue & city", "walking"));
+  assert.equal(google.searchParams.get("api"), "1");
+  assert.equal(google.searchParams.get("destination"), "Venue & city");
+  assert.equal(google.searchParams.get("dir_action"), "navigate");
+  assert.equal(google.searchParams.has("origin"), false);
+});
+test("navigation avoids unsupported Waze destinations or modes and ignores invalid origins", () => {
+  for (const [destination, mode] of [
+    ["Venue & city", "driving"],
+    ["-17.8,31.0", "walking"],
+    ["-17.8,31.0", "bicycling"],
+    ["91,31", "driving"],
+  ]) {
+    const url = new URL(
+      directionsHref(destination, mode, "waze", [NaN, Infinity]),
+    );
+    assert.equal(url.hostname, "www.google.com");
+    assert.equal(url.searchParams.get("travelmode"), mode);
+    assert.equal(url.searchParams.has("origin"), false);
+  }
 });
 function handler(rpcValue, rpcError = null, user = { id: "staff" }) {
   const code = ts.transpileModule(

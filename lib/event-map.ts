@@ -38,11 +38,16 @@ export function eventMapDestination(event: {
   city: string;
   venue: string;
   address: string;
+  approximate?: boolean;
 }) {
   const point = eventMapLocation(event);
-  return point && !point.approximate
+  return point && !point.approximate && !event.approximate
     ? point.lat + "," + point.lng
     : [event.venue, event.address, event.city, "Zimbabwe"]
-        .filter(Boolean)
+        .map((part) => part.trim())
+        .filter(
+          (part) =>
+            part && !/^(venue to be announced|to be confirmed|tba)$/i.test(part),
+        )
         .join(", ");
 }

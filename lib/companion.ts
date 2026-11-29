@@ -1,3 +1,5 @@
+import { isValidCoordinates } from "./geography.ts";
+
 export function cleanQrPayload(value: string) {
   const clean = value.replace(/[\r\n]+$/g, "").trim();
   if (
@@ -30,6 +32,12 @@ export function cartItems(cart: Record<string, number>) {
       return { menu_item_id, quantity };
     });
 }
+export function isCoordinateDestination(destination: string) {
+  if (!/^-?\d+(\.\d+)?,-?\d+(\.\d+)?$/.test(destination)) return false;
+  const [latitude, longitude] = destination.split(",").map(Number);
+  return isValidCoordinates(latitude, longitude);
+}
+
 export function directionsHref(
   destination: string,
   mode = "driving",
@@ -38,9 +46,28 @@ export function directionsHref(
 ) {
   const modes = ["driving", "walking", "bicycling", "transit"];
   const travel = modes.includes(mode) ? mode : "driving";
+  const source =
+    origin && isValidCoordinates(...origin) ? origin.join(",") : "";
   if (provider === "apple")
-    return `https://maps.apple.com/?${new URLSearchParams({ daddr: destination, dirflg: travel === "walking" ? "w" : travel === "transit" ? "r" : "d", ...(origin ? { saddr: origin.join(",") } : {}) })}`;
-  if (provider === "waze" && /^-?\d+(\.\d+)?,-?\d+(\.\d+)?$/.test(destination))
-    return `https://waze.com/ul?${new URLSearchParams({ ll: destination, navigate: "yes" })}`;
-  return `https://www.google.com/maps/dir/?${new URLSearchParams({ api: "1", destination, travelmode: travel, ...(origin ? { origin: origin.join(",") } : {}) })}`;
+    return `https://maps.apple.com/directions?${new URLSearchParams({
+      destination,
+      mode: travel === "bicycling" ? "cycling" : travel,
+      ...(source ? { source } : {}),
+    })}`;
+  if (
+    provider === "waze" &&
+    travel === "driving" &&
+    isCoordinateDestination(destination)
+  )
+    return `https://waze.com/ul?${new URLSearchParams({
+      ll: destination,
+      navigate: "yes",
+    })}`;
+  return `https://www.google.com/maps/dir/?${new URLSearchParams({
+    api: "1",
+    destination,
+    travelmode: travel,
+    dir_action: "navigate",
+    ...(source ? { origin: source } : {}),
+  })}`;
 }

@@ -16,6 +16,8 @@ import {
   useDiscoveryLocation,
 } from "@/components/home/DiscoveryLocation";
 import { useEffect, useRef, useState } from "react";
+import AndroidDownloadLink from "./AndroidDownloadLink";
+import { ANDROID_RELEASE } from "@/lib/android-release";
 const links = [
   { href: "/events", label: "Discover" },
   { href: "/equipment-hire", label: "Equipment hire" },
@@ -30,6 +32,12 @@ export default function Navbar() {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
+  const showAppPromo = ![
+    "/welcome", "/login", "/signup", "/auth", "/forgot-password",
+    "/reset-password", "/ticket", "/checkout", "/checkin", "/dashboard",
+    "/admin", "/profile", "/settings", "/notifications",
+    "/equipment-hire/bookings",
+  ].some((path) => pathname === path || pathname?.startsWith(path + "/"));
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
@@ -69,7 +77,7 @@ export default function Navbar() {
       <a className="ft-skip" href="#main-content">
         Skip to content
       </a>
-      <header className="ft-header">
+      <header className="ft-header" data-app-promo={showAppPromo}>
         <div className="container ft-header-inner">
           <Link
             href="/"
@@ -125,12 +133,7 @@ export default function Navbar() {
               <UserRound size={18} />
               <span>{user ? "My account" : "Log in"}</span>
             </Link>
-            <Link
-              href="/dashboard"
-              className="ft-button ft-button-primary ft-host-button"
-            >
-              Host an event <ArrowUpRight size={16} />
-            </Link>
+            <AndroidDownloadLink className="ft-button ft-button-primary ft-header-download" />
             <button
               ref={trigger}
               className="ft-menu-toggle"
@@ -143,6 +146,17 @@ export default function Navbar() {
             </button>
           </div>
         </div>
+        {showAppPromo && (
+          <div className="ft-app-strip">
+            <div className="container ft-app-strip-inner">
+              <Link href="/download" className="ft-app-strip-copy">
+                <strong>Get the Android app</strong>
+                <span>v{ANDROID_RELEASE.version} · {ANDROID_RELEASE.size}</span>
+              </Link>
+              <AndroidDownloadLink className="ft-app-strip-button" compact />
+            </div>
+          </div>
+        )}
       </header>
       {open && (
         <div className="ft-menu-backdrop" onClick={() => setOpen(false)}>
@@ -164,6 +178,12 @@ export default function Navbar() {
               >
                 <X />
               </button>
+            </div>
+            <div className="ft-menu-download">
+              <AndroidDownloadLink onClick={() => setOpen(false)} />
+              <Link href="/download" onClick={() => setOpen(false)}>
+                App details & installation help
+              </Link>
             </div>
             <nav aria-label="More navigation">
               {[
