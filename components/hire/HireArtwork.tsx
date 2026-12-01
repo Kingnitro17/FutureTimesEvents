@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import Image from "next/image";
+import { canOptimizeImage } from "@/lib/image-delivery";
 import {
   Speaker,
   Tent,
@@ -38,7 +39,7 @@ export default function HireArtwork({
       src={src}
       alt=""
       fill
-      unoptimized={!local}
+      unoptimized={!canOptimizeImage(src)}
       sizes="(max-width:640px) 100vw, 55vw"
       priority={priority}
       style={

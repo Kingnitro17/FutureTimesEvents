@@ -8,7 +8,11 @@ import {
   type DiscoveryDate,
 } from "@/lib/home-discovery";
 import { Navigation } from "lucide-react";
-import { ZIMBABWE_LOCATIONS, nearestLocation } from "@/lib/zimbabwe-locations";
+import {
+  ZIMBABWE_LOCATIONS,
+  nearestLocation,
+  findLocation,
+} from "@/lib/zimbabwe-locations";
 import { useEvents } from "@/lib/useEvents";
 import { isValidCoordinates } from "@/lib/geography";
 
@@ -49,12 +53,18 @@ export default function MapPage() {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("all");
   const [price, setPrice] = useState("all");
+  const [province, setProvince] = useState("");
+  const [selectedCityName, setSelectedCityName] = useState<string>("Zimbabwe");
   const filtered = filterDiscovery(
     events,
     { query, category, date: date === "all" ? "upcoming" : date, city: "" },
     date === "all" ? "0001-01-01" : zimbabweToday(),
   ).filter(
-    (e) => price === "all" || (price === "free" ? e.price === 0 : e.price > 0),
+    (e) =>
+      (price === "all" || (price === "free" ? e.price === 0 : e.price > 0)) &&
+      (!province || findLocation(e.city)?.province === province) &&
+      (!CITIES.some((city) => city.name === selectedCityName) ||
+        findLocation(e.city)?.name === selectedCityName),
   );
   const [userLocation, setUserLocation] = useState<[number, number] | null>(
     null,
@@ -64,7 +74,6 @@ export default function MapPage() {
   );
   const [locationStatus, setLocationStatus] = useState<LocationStatus>("idle");
   const [locationAccuracy, setLocationAccuracy] = useState<number | null>(null);
-  const [selectedCityName, setSelectedCityName] = useState<string>("Zimbabwe");
   const [selectedCenter, setSelectedCenter] =
     useState<[number, number]>(DEFAULT_CENTER);
   const isLocating = locationStatus === "locating";
@@ -138,6 +147,23 @@ export default function MapPage() {
           Find events across Zimbabwe. Pick a pin and plan your way there.
         </p>
         <div className="map-filters">
+          <select
+            className="input"
+            aria-label="Province"
+            value={province}
+            onChange={(e) => {
+              setProvince(e.target.value);
+              setSelectedCityName("Zimbabwe");
+              setSelectedCenter(DEFAULT_CENTER);
+            }}
+          >
+            <option value="">All provinces</option>
+            {[...new Set(CITIES.map((city) => city.province))]
+              .sort()
+              .map((name) => (
+                <option key={name}>{name}</option>
+              ))}
+          </select>
           <label className="sr-only" htmlFor="map-city">
             City or town
           </label>
@@ -151,6 +177,7 @@ export default function MapPage() {
             }
             onChange={(e) => {
               const city = CITIES.find((city) => city.name === e.target.value);
+              setProvince(city?.province ?? "");
               setSelectedCityName(city?.name ?? "Zimbabwe");
               setSelectedCenter(city ? [city.lat, city.lng] : DEFAULT_CENTER);
             }}
@@ -273,6 +300,7 @@ export default function MapPage() {
                 <button
                   key={city.name}
                   onClick={() => {
+                    setProvince(city.province);
                     setSelectedCityName(city.name);
                     setSelectedCenter([city.lat, city.lng]);
                   }}

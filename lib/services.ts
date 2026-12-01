@@ -20,10 +20,9 @@ export async function listServices() {
   return z
     .array(serviceSchema)
     .parse(data)
-    .filter((service) => !!webServiceForPackage(service))
     .map((service) => ({
       ...service,
-      image_url: webServiceForPackage(service)!.image,
+      image_url: service.image_url || webServiceForPackage(service)?.image || null,
     }));
 }
 export function formatMoney(amount: number, currency: string) {
@@ -39,12 +38,17 @@ export function formatMoney(amount: number, currency: string) {
 export function labelCategory(category: string) {
   const names: Record<string, string> = {
     mascots: "Mascots",
-    tents: "Cabanas",
+    tents: "Tents & cabanas",
     stages: "Stage hire",
     photography: "Photography",
     videography: "Videography",
     media: "Photography & videography",
-    audio: "Premium sound",
+    audio: "Sound systems",
+    screens: "LED screens",
+    lighting: "Lighting",
+    power: "Generators",
+    furniture: "Event furniture",
+    catering: "Catering",
     paintball: "Target shooting",
     target_shooting: "Target shooting",
   };

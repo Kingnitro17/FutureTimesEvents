@@ -49,8 +49,7 @@ export default function HireDetail({ id }: { id: string }) {
         if (error || !data) throw new Error();
         const parsed = serviceSchema.parse(data);
         const offering = webServiceForPackage(parsed);
-        if (!offering) throw new Error("Not currently offered");
-        if (active) setService({ ...parsed, image_url: offering.image });
+        if (active) setService({ ...parsed, image_url: parsed.image_url || offering?.image || null });
       } catch {
         if (active)
           setLoadError(

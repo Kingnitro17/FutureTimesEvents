@@ -7,6 +7,7 @@ import EventLike from "./EventLike";
 import { useSavedEvent } from "@/lib/useSavedEvent";
 import type { Event } from "@/types";
 import styles from "@/app/home.module.css";
+import { canOptimizeImage } from "@/lib/image-delivery";
 export default function DiscoveryCard({
   event,
   priority = false,
@@ -27,7 +28,7 @@ export default function DiscoveryCard({
               src={event.image}
               alt=""
               fill
-              unoptimized
+              unoptimized={!canOptimizeImage(event.image)}
               sizes="(max-width: 640px) 85vw, (max-width: 1000px) 48vw, 33vw"
               loading={priority ? "eager" : "lazy"}
               onError={() => setFailed(true)}

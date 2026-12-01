@@ -7,7 +7,7 @@ import {
   webServiceForPackage,
   serviceEnquiryHref,
 } from "../lib/web-services.ts";
-test("web advertises exactly the six asset-backed Future Times services", () => {
+test("editorial service pages retain the six existing brand assets", () => {
   assert.deepEqual(
     WEB_SERVICES.map((service) => service.slug),
     [
@@ -28,7 +28,7 @@ test("web advertises exactly the six asset-backed Future Times services", () => 
     );
   assert.equal(findWebService("cabanas").image, "/assets/cabbana.png");
 });
-test("obsolete equipment cannot leak back into the web catalogue from shared records", () => {
+test("editorial artwork matching is limited to supported local assets", () => {
   for (const [name, category] of [
     ["LED screen", "screens"],
     ["Decor", "decor"],

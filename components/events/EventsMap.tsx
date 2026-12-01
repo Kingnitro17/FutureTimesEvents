@@ -10,6 +10,8 @@ import {
 } from "react-leaflet";
 import L from "leaflet";
 import Link from "next/link";
+import Image from "next/image";
+import { canOptimizeImage } from "@/lib/image-delivery";
 import { MapPin } from "lucide-react";
 import { haversineKm, isValidCoordinates } from "@/lib/geography";
 import EventDirections from "./EventDirections";
@@ -18,6 +20,29 @@ import styles from "@/components/companion/companion.module.css";
 import mapStyles from "./event-map.module.css";
 import type { Event } from "@/types";
 const CENTER: [number, number] = [-19.0154, 29.1549];
+function SelectionPoster({ event }: { event: Event }) {
+  const [failed, setFailed] = useState(false);
+  if (!event.image || failed) return null;
+  return (
+    <Image
+      src={event.image}
+      alt={`${event.title} poster`}
+      width={96}
+      height={128}
+      unoptimized={!canOptimizeImage(event.image)}
+      onError={() => setFailed(true)}
+      style={{
+        float: "right",
+        width: 96,
+        height: 128,
+        objectFit: "contain",
+        borderRadius: 12,
+        marginLeft: 16,
+        marginBottom: 16,
+      }}
+    />
+  );
+}
 interface Props {
   events: Event[];
   title?: string;
@@ -343,6 +368,7 @@ export default function EventsMap({
       {selected ? (
         <div className="ft-map-selection">
           <div>
+            <SelectionPoster key={selected.image} event={selected} />
             <span className="ft-eyebrow">
               {selected.date} · {selected.time}
             </span>

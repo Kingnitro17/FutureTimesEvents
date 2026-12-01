@@ -10,6 +10,7 @@ import {
   X,
   MapPin,
   ChevronDown,
+  Sparkles,
 } from "lucide-react";
 import {
   DISCOVERY_CITIES,
@@ -19,6 +20,7 @@ import { useEffect, useRef, useState } from "react";
 import AndroidDownloadLink from "./AndroidDownloadLink";
 import { ANDROID_RELEASE } from "@/lib/android-release";
 const links = [
+  { href: "/future-ai", label: "Future AI" },
   { href: "/events", label: "Discover" },
   { href: "/equipment-hire", label: "Equipment hire" },
   { href: "/map", label: "Explore map" },
@@ -33,9 +35,20 @@ export default function Navbar() {
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const showAppPromo = ![
-    "/welcome", "/login", "/signup", "/auth", "/forgot-password",
-    "/reset-password", "/ticket", "/checkout", "/checkin", "/dashboard",
-    "/admin", "/profile", "/settings", "/notifications",
+    "/welcome",
+    "/login",
+    "/signup",
+    "/auth",
+    "/forgot-password",
+    "/reset-password",
+    "/ticket",
+    "/checkout",
+    "/checkin",
+    "/dashboard",
+    "/admin",
+    "/profile",
+    "/settings",
+    "/notifications",
     "/equipment-hire/bookings",
   ].some((path) => pathname === path || pathname?.startsWith(path + "/"));
   useEffect(() => {
@@ -120,10 +133,16 @@ export default function Navbar() {
               <Link
                 key={link.href}
                 href={link.href}
+                className={
+                  link.href === "/future-ai" ? "ft-ai-entry" : undefined
+                }
                 aria-current={
                   pathname?.startsWith(link.href) ? "page" : undefined
                 }
               >
+                {link.href === "/future-ai" && (
+                  <Sparkles size={16} aria-hidden="true" />
+                )}
                 {link.label}
               </Link>
             ))}
@@ -151,7 +170,9 @@ export default function Navbar() {
             <div className="container ft-app-strip-inner">
               <Link href="/download" className="ft-app-strip-copy">
                 <strong>Get the Android app</strong>
-                <span>v{ANDROID_RELEASE.version} · {ANDROID_RELEASE.size}</span>
+                <span>
+                  v{ANDROID_RELEASE.version} · {ANDROID_RELEASE.size}
+                </span>
               </Link>
               <AndroidDownloadLink className="ft-app-strip-button" compact />
             </div>

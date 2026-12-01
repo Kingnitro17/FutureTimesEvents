@@ -92,7 +92,7 @@ function handler(rpcValue, rpcError = null, user = { id: "staff" }) {
       },
     },
   ).outputText;
-  const module = { exports: {} };
+  const loadedModule = { exports: {} };
   let args;
   new Function("require", "module", "exports", code)(
     (name) =>
@@ -110,12 +110,12 @@ function handler(rpcValue, rpcError = null, user = { id: "staff" }) {
         : name === "@/lib/companion"
           ? { cleanQrPayload }
           : require(name),
-    module,
-    module.exports,
+    loadedModule,
+    loadedModule.exports,
   );
   return {
     send: () =>
-      module.exports.POST(
+      loadedModule.exports.POST(
         new Request("http://localhost/api/scan", {
           method: "POST",
           headers: { "Content-Type": "application/json" },

@@ -72,11 +72,11 @@ function fixture(step, options = {}) {
       },
     },
   ).outputText;
-  const module = { exports: {} };
+  const loadedModule = { exports: {} };
   new Function("require", "module", "exports", "window", source)(
     (id) => (id in overrides ? overrides[id] : require(id)),
-    module,
-    module.exports,
+    loadedModule,
+    loadedModule.exports,
     {
       requestAnimationFrame: (callback) => {
         callback();
@@ -85,7 +85,7 @@ function fixture(step, options = {}) {
       scrollTo: () => {},
     },
   );
-  const shell = module.exports.default();
+  const shell = loadedModule.exports.default();
   const tree = shell.type(shell.props);
   function nodes(node, predicate, result = []) {
     if (!node || typeof node !== "object") return result;
@@ -194,11 +194,11 @@ function accountGate(options = {}) {
       },
     },
   ).outputText;
-  const module = { exports: {} };
+  const loadedModule = { exports: {} };
   new Function("require", "module", "exports", "localStorage", code)(
     (id) => overrides[id] ?? require(id),
-    module,
-    module.exports,
+    loadedModule,
+    loadedModule.exports,
     {
       getItem: () => {
         if (options.blocked) throw Error("Blocked storage");
@@ -207,7 +207,7 @@ function accountGate(options = {}) {
       removeItem: (key) => removed.push(key),
     },
   );
-  module.exports.default();
+  loadedModule.exports.default();
   effects.forEach((effect) => effect());
   return { redirects, removed };
 }

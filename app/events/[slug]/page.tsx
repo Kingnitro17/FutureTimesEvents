@@ -809,6 +809,11 @@ export default function EventSlugPage() {
             )}
           </div>
           <div className={styles.heroCopy}>
+            {mobileHeroImage && /^https?:\/\//.test(mobileHeroImage) && (
+              <a className={styles.button} href={mobileHeroImage} target="_blank" rel="noopener noreferrer">
+                View complete event poster
+              </a>
+            )}
             <div className={styles.category}>
               {event.category_label}
               {sales.closed && (

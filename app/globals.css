@@ -1298,6 +1298,9 @@ img {
 
 /* Android download stays visible without covering mobile navigation or checkout. */
 .ft-header-download { flex-shrink:0; white-space:nowrap; padding-inline:16px; }
+.ft-ai-entry { display:inline-flex; align-items:center; gap:8px; }
+.ft-ai-entry svg { transition:transform .2s ease; }
+.ft-ai-entry:hover svg,.ft-ai-entry:focus-visible svg { transform:rotate(12deg); }
 .ft-android-download.ft-button-primary { background:linear-gradient(#00000047,#00000047),var(--grad-primary); }
 .ft-app-strip { display:none; }
 .ft-menu-download { display:grid; gap:8px; margin:24px 0; }

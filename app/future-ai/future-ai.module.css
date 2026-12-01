@@ -1,0 +1,195 @@
+.page {
+  padding-top: calc(var(--nav-h) + 32px);
+  padding-bottom: 120px;
+  max-width: 960px;
+}
+.heading {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  margin-bottom: 24px;
+}
+.heading > svg {
+  color: var(--accent);
+  width: 40px;
+  height: 40px;
+}
+.heading h1 {
+  font-size: 32px;
+}
+.heading p {
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+.chat {
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  background: color-mix(in srgb, var(--bg-card) 94%, transparent);
+  backdrop-filter: blur(12px);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--border);
+  font-size: 14px;
+}
+.toolbar button,
+.copy,
+.retry {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.history {
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  max-height: 55dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.welcome h2 {
+  font-size: 24px;
+  margin-bottom: 16px;
+}
+.welcome p {
+  line-height: 1.7;
+}
+.suggestions,
+.references {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 16px;
+}
+.suggestions button,
+.references a {
+  padding: 16px;
+  text-align: left;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--bg-card);
+  font-size: 14px;
+}
+.references a {
+  color: var(--accent);
+  font-weight: 600;
+}
+.references span {
+  display: block;
+  margin-top: 8px;
+  font-weight: 400;
+}
+.user,
+.assistant {
+  padding: 16px;
+  border-radius: 16px;
+  overflow-wrap: anywhere;
+  font-size: 16px;
+  line-height: 1.7;
+}
+.user {
+  background: var(--bg-secondary);
+  align-self: flex-end;
+  max-width: 90%;
+}
+.assistant {
+  border: 1px solid var(--border);
+}
+.user p,
+.assistant p {
+  white-space: pre-wrap;
+}
+.copy {
+  color: var(--accent);
+}
+.error {
+  padding: 16px 24px;
+  color: var(--text);
+  border-top: 1px solid var(--border);
+}
+.retry {
+  margin: 0 24px 8px;
+  color: var(--accent);
+}
+.composer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 16px 24px;
+}
+.composer textarea {
+  width: 100%;
+  resize: vertical;
+  max-height: 160px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  padding: 16px;
+  border-radius: 16px;
+  font-size: 16px;
+}
+.composer button {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--accent);
+  color: white;
+}
+.chat button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.signin {
+  padding: 24px;
+  color: var(--accent);
+  text-align: center;
+}
+.notice {
+  padding: 0 24px 24px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+.fallback {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-top: 24px;
+}
+.fallback a {
+  min-height: 44px;
+  font-size: 14px;
+  text-decoration: underline;
+}
+@media (max-width: 600px) {
+  .page {
+    padding-top: calc(var(--nav-h) + 16px);
+  }
+  .history {
+    padding: 16px;
+    max-height: 45dvh;
+  }
+  .composer {
+    margin: 16px;
+  }
+  .suggestions,
+  .references {
+    grid-template-columns: 1fr;
+  }
+  .toolbar {
+    padding: 8px 16px;
+  }
+}

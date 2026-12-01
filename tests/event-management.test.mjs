@@ -22,7 +22,7 @@ function load(
       },
     },
   ).outputText;
-  const module = { exports: {} };
+  const loadedModule = { exports: {} };
   new Function("require", "module", "exports", "process", code)(
     (id) =>
       id in overrides
@@ -30,11 +30,11 @@ function load(
         : id.startsWith("@/")
           ? load(id.slice(2) + ".ts", overrides, env)
           : require(id),
-    module,
-    module.exports,
+    loadedModule,
+    loadedModule.exports,
     { env },
   );
-  return module.exports;
+  return loadedModule.exports;
 }
 const { eventDraftSchema, eventDraftError } = load("lib/event-draft.ts");
 const { publicationIssue } = load("lib/event-review-validation.ts");

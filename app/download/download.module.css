@@ -8,36 +8,58 @@
   gap: 64px;
   align-items: center;
 }
-.copy { display: grid; gap: 24px; }
+.copy {
+  display: grid;
+  gap: 24px;
+}
 .eyebrow {
   display: flex;
   align-items: center;
   gap: 8px;
   color: var(--accent);
-  font-size: .875rem;
+  font-size: 0.875rem;
   font-weight: 700;
-  letter-spacing: .08em;
+  letter-spacing: 0.08em;
 }
 .copy h1 {
   font-size: clamp(2.5rem, 5vw, 4.5rem);
   line-height: 1.08;
-  letter-spacing: -.04em;
+  letter-spacing: -0.04em;
 }
 .copy h1 span {
   background: var(--grad-primary);
   background-clip: text;
   -webkit-text-fill-color: transparent;
 }
-.copy p, .install p, .checksum p {
+.copy p,
+.install p,
+.checksum p {
   color: var(--text-secondary);
   font-size: 1rem;
   line-height: 1.7;
 }
-.actions { display: grid; justify-items: start; gap: 8px; }
-.actions > a { min-height: 56px; font-size: 1rem; }
-.actions > span { color: var(--text-secondary); font-size: .875rem; }
-.copy .webLink { font-size: .875rem; }
-.webLink a, .checksum a { color: var(--accent); text-decoration: underline; text-underline-offset: 4px; }
+.actions {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+.actions > a {
+  min-height: 56px;
+  font-size: 1rem;
+}
+.actions > span {
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+}
+.copy .webLink {
+  font-size: 0.875rem;
+}
+.webLink a,
+.checksum a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
 .appCard {
   display: grid;
   gap: 24px;
@@ -49,17 +71,61 @@
   position: relative;
   overflow: hidden;
 }
-.appCard::before { content: ""; position: absolute; inset: 0 0 auto; height: 8px; background: var(--grad-primary); }
-.appCard > img { border-radius: 24px; }
-.appCard h2 { font-size: 1.5rem; margin-bottom: 8px; }
-.appCard p { color: var(--text-secondary); font-size: .875rem; }
-.details { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; padding-top: 24px; border-top: 1px solid var(--border); }
-.details dt { font-size: .875rem; color: var(--text-secondary); margin-bottom: 8px; }
-.details dd { font-size: 1rem; font-weight: 600; }
-.install { display: grid; gap: 32px; padding-top: 64px; }
-.install h2 { font-size: 2rem; margin-bottom: 8px; }
-.steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; list-style: none; counter-reset: install; }
-.steps li { counter-increment: install; border-top: 1px solid var(--border); padding-top: 24px; }
+.appCard::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 8px;
+  background: var(--grad-primary);
+}
+.appCard > img {
+  border-radius: 24px;
+}
+.appCard h2 {
+  font-size: 1.5rem;
+  margin-bottom: 8px;
+}
+.appCard p {
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+}
+.details {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  padding-top: 24px;
+  border-top: 1px solid var(--border);
+}
+.details dt {
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+  margin-bottom: 8px;
+}
+.details dd {
+  font-size: 1rem;
+  font-weight: 600;
+}
+.install {
+  display: grid;
+  gap: 32px;
+  padding-top: 64px;
+}
+.install h2 {
+  font-size: 2rem;
+  margin-bottom: 8px;
+}
+.steps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24px;
+  list-style: none;
+  counter-reset: install;
+}
+.steps li {
+  counter-increment: install;
+  border-top: 1px solid var(--border);
+  padding-top: 24px;
+}
 .steps li::before {
   content: counter(install);
   display: grid;
@@ -72,25 +138,77 @@
   color: white;
   font-weight: 700;
 }
-.steps h3 { font-size: 1.125rem; margin-bottom: 8px; }
-.checksum { margin-top: 48px; border: 1px solid var(--border); border-radius: 16px; padding: 8px 24px; }
-.checksum summary { cursor: pointer; padding: 16px 0; font-weight: 600; }
-.checksum > div { display: grid; gap: 16px; padding: 8px 0 16px; }
-.checksum span { font-size: .875rem; font-weight: 600; }
-.checksum code { overflow-wrap: anywhere; font-size: .875rem; color: var(--text-secondary); }
+.steps h3 {
+  font-size: 1.125rem;
+  margin-bottom: 8px;
+}
+.checksum {
+  margin-top: 48px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 8px 24px;
+}
+.checksum summary {
+  cursor: pointer;
+  padding: 16px 0;
+  font-weight: 600;
+}
+.checksum > div {
+  display: grid;
+  gap: 16px;
+  padding: 8px 0 16px;
+}
+.checksum span {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.checksum code {
+  overflow-wrap: anywhere;
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+}
 @media (max-width: 900px) {
-  .hero { gap: 32px; }
-  .appCard { padding: 32px; }
+  .hero {
+    gap: 32px;
+  }
+  .appCard {
+    padding: 32px;
+  }
 }
 @media (max-width: 760px) {
-  .page { padding-top: calc(var(--nav-h) + 32px); padding-bottom: 32px; }
-  .hero, .steps { grid-template-columns: 1fr; }
-  .hero { gap: 40px; }
-  .copy { gap: 24px; }
-  .actions, .actions > a { width: 100%; }
-  .actions { justify-items: center; }
-  .install { padding-top: 40px; gap: 24px; }
-  .install h2 { font-size: 1.75rem; }
-  .steps { gap: 24px; }
-  .checksum { margin-top: 32px; padding-inline: 16px; }
+  .page {
+    padding-top: calc(var(--nav-h) + 32px);
+    padding-bottom: 32px;
+  }
+  .hero,
+  .steps {
+    grid-template-columns: 1fr;
+  }
+  .hero {
+    gap: 40px;
+  }
+  .copy {
+    gap: 24px;
+  }
+  .actions,
+  .actions > a {
+    width: 100%;
+  }
+  .actions {
+    justify-items: center;
+  }
+  .install {
+    padding-top: 40px;
+    gap: 24px;
+  }
+  .install h2 {
+    font-size: 1.75rem;
+  }
+  .steps {
+    gap: 24px;
+  }
+  .checksum {
+    margin-top: 32px;
+    padding-inline: 16px;
+  }
 }

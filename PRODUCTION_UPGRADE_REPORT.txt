@@ -1,0 +1,170 @@
+FUTURE TIMES EVENTS — WEBSITE UPGRADE HANDOFF
+Prepared 1 December 2026
+
+STATUS
+Website implementation is complete locally. No website changes have been pushed
+or deployed. On 1 December, following explicit owner approval, migration 014 was
+applied successfully to production. Supabase organization plan verified as Free.
+RLS and service-role-only function access verified. A rolled-back database smoke
+test passed reservation, rolling-minute and per-user daily limits; no usage rows
+were retained. This is not a concurrent-worker test. Supabase secrets and Groq
+billing verification await dashboard sign-in; AI has not been activated.
+Flutter is maintained separately and was not modified or rebuilt here.
+
+IMPLEMENTED MODULES
+1. Future AI: /future-ai chat, English/Shona prompts, in-memory conversation,
+   copy/regenerate, typing state, authenticated access, safe actionable cards,
+   offline/quota/error fallbacks. Shared Supabase Edge Function uses Groq
+   openai/gpt-oss-120b and fixed read-only catalogue queries. Responses are
+   buffered JSON so references can be validated before rendering; token
+   streaming is not implemented. History clears on account changes and reload.
+2. Map: 45 towns/cities, ten provinces, working province/city/date/category/price
+   filters, circular poster markers, same-coordinate grouping, selected poster
+   cards, approximate-area labels, Google/Apple/Waze directions where supported.
+   Existing Liquid Lounge coordinates remain unchanged. Grouping is by matching
+   coordinates, not zoom-dependent spatial clustering.
+3. Navigation: repaired the existing rounded mobile dock's icon boxes, sizing
+   and contrast. This repository has no separate expandable radial menu.
+4. Assets: checked literal web asset references and filename casing; no missing
+   local assets found. Reused existing artwork and lucide icons.
+5. Posters: preserved both /events/events/ URLs, verified HTTP 200 WebP delivery,
+   enabled supported Next image optimization and added full-poster access.
+6. Services: all active ft_services entries are discoverable with search and
+   categories; published prices/deposits, existing detail/booking flows, and
+   customer quote contact are retained. No stock or pricing mutations.
+7. Android: direct APK header CTA and prominent mobile strip, /download release
+   information, checksum, device guidance, QR code and iPhone web fallback.
+   Download/resume progress is managed by the browser, not fabricated in-page.
+8. Business data: no production writes. Bindura remains external-ticketing only;
+   Shamva's inactive ticket types and zero inventory remain unchanged.
+9. UX: responsive chat/catalogue/download states, accessible labels, lightweight
+   motion and image fallbacks. Production mock analytics route now redirects to
+   the existing authenticated dashboard; fixture data moved under lib/dev/.
+10. Verification: see checks and limitations below.
+
+FILES
+AI: app/future-ai/page.tsx, app/future-ai/future-ai.module.css,
+supabase/functions/future-ai/{index.ts,handler.ts,deno.json},
+supabase/migrations/014_future_ai_usage.sql, tests/future-ai.test.mjs.
+Map: app/map/page.tsx, components/events/EventsMap.tsx; existing release work
+also includes components/events/event-map.module.css and navigation helpers.
+Services: app/equipment-hire/page.tsx, components/hire/LiveServiceCatalogue.tsx,
+components/hire/{HireDetail,HireArtwork}.tsx, lib/services.ts.
+Images: lib/image-delivery.ts, components/events/DiscoveryCard.tsx,
+app/events/[slug]/page.tsx.
+Downloads/navigation: app/download/{page.tsx,download.module.css},
+components/layout/{DownloadDeviceHelp,Navbar,Footer}.tsx,
+components/layout/mobile-nav.module.css, app/globals.css. Earlier release work
+includes lib/android-release.ts and AndroidDownloadLink.
+Cleanup: app/analytics/page.tsx, lib/dev/mockData.ts, and existing test bindings
+in companion, event-management, onboarding-flow and web-services tests.
+Use git diff and git status for the precise current uncommitted file list.
+
+REQUIRED DATABASE REVIEW
+014_future_ai_usage.sql creates a private RLS-enabled usage ledger and a
+service-role-only SECURITY DEFINER reservation function with an empty search
+path. A transaction advisory lock serializes all reservations. Limits are five
+requests per user/day, 100 platform/day, four platform/rolling minute and
+500,000 conservatively reserved tokens/day. Day boundaries use Africa/Harare.
+Failed provider requests consume reservations; this avoids retry overspending.
+The function stores only user ID, time and token reservation, never chat text.
+No browser read/write policy is granted for this ledger.
+Initial inspection found the table and RPC absent. Migration 014 was subsequently
+applied with explicit owner approval on 1 December; do not apply it again.
+
+ENVIRONMENT / ACTIVATION
+Website: existing NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY.
+Edge: Supabase-provided SUPABASE_URL, SUPABASE_ANON_KEY and
+SUPABASE_SERVICE_ROLE_KEY; private GROQ_API_KEY; FUTURE_AI_ENABLED=true;
+FUTURE_AI_FREE_PLAN_CONFIRMED=true; optional FUTURE_AI_ALLOWED_ORIGINS.
+Allowed origins default to https://futuretimesevents.com and
+https://www.futuretimesevents.com (comma-separated override).
+Never place Groq/service-role secrets in NEXT_PUBLIC variables or Flutter.
+The available connection could not inspect Supabase secret names or Groq
+billing. Their configuration has NOT been verified. Confirm the Groq project is
+free-only with billing disabled before setting FREE_PLAN_CONFIRMED. This flag
+records operator confirmation; it cannot enforce billing at the provider.
+No paid fallback or automatic retries exist. Missing configuration fails closed.
+
+DEPLOYMENT ORDER — OWNER AUTHORIZATION REQUIRED
+1. Review this diff and migration; approve applying migration 014 manually in
+   the project's SQL Editor. Do not replay unrelated historical migrations.
+2. Verify GROQ_API_KEY exists by name only in Supabase secrets, verify free-only
+   Groq billing, and configure the flags/origins above. Keep enabled=false until
+   database checks pass. Do not expose secret values in logs or chat.
+3. Deploy future-ai to project ecbbmcqwluivbzlaqdsd using the existing Supabase
+   release workflow. Its handler independently verifies JWTs through getUser.
+   Verify gateway JWT compatibility with the project's auth configuration.
+4. In an approved isolated database, test concurrent reservations, user/day,
+   global/day, rolling-minute and token limits; verify anon/authenticated cannot
+   execute the RPC or read the ledger. No concurrency test was run on production.
+5. Enable AI, then smoke-test signed-out rejection, signed-in English/Shona
+   responses, known event references, quota responses, offline state and a
+   provider failure. Do not send customer/payment/QR data in test prompts.
+6. Reconcile local changes onto dev_mode, review a PR to protected main, and use
+   the existing Netlify pipeline. No direct main push. Verify /future-ai,
+   /equipment-hire, /map and /download on the deployed origin.
+7. Rollback AI by setting FUTURE_AI_ENABLED=false. Keep website fallbacks and
+   the usage ledger; do not drop production data as a rollback shortcut.
+
+FLUTTER HANDOFF
+Use the same signed-in Supabase client's functions.invoke('future-ai'). Send
+{message: string, history: [{role: 'user'|'assistant', content: string}]}.
+Message max 1,500 characters; history max six entries, each max 2,000 characters;
+request body max 16,000 UTF-8 bytes. Never send account IDs as authority.
+Success: {answer, remaining, events:[{id,title,date,city,href}],
+services:[{id,title,price,currency,href}]}. Validate and route internal references
+to existing native detail screens. Errors: 400 invalid input, 401 auth required,
+403 origin/account restriction, 413 size budget, 429 quota, 503 unavailable.
+Preserve server error fallbacks, no paid retry, no offline AI or ticket check-in.
+Keep chat in memory and clear it on account change. Audit Flutter's own radial
+navigation, pubspec assets, launcher icons and network image caching in its repo,
+then run Flutter analyze/tests/release build there. QR scanner debugging remains
+deferred as requested.
+
+APK DELIVERY FINDINGS / OPTIONAL R2 PREPARATION
+Current GitHub release URL redirects once to release-assets.githubusercontent.com.
+Observed final status 200, size 96,595,191 bytes and Accept-Ranges: bytes.
+A 65,536-byte range returned 206 with the correct Content-Range. The published
+SHA-256 matched 80B1781FFDC3B6D29859D4398823003B67AD6879BEBEC8BD4D6DACB52D1F7892.
+This confirms resume support at the sampled endpoint, not every mobile client.
+The small range took about 475 ms in this environment; this is not a Zimbabwe
+network benchmark or a full-download throughput measurement. Slow regional
+delivery remains unproven. The 96.6 MB payload itself can dominate mobile time.
+No R2 resource, DNS change, APK migration or paid service was created.
+If regional measurements justify R2: approve a free-budget-compatible account
+and delivery hostname; upload the exact signed APK under a versioned immutable
+key plus checksum; set application/vnd.android.package-archive and attachment
+filename, verify byte ranges, full-file SHA-256 and Android install, benchmark
+on Zimbabwe mobile/Wi-Fi networks, then change the shared release URL only.
+Retain GitHub as fallback until full-download and resume checks succeed. Use
+immutable caching for versioned objects; do not immutably cache a mutable latest
+redirect. Review hosting budget and request costs before authorization.
+
+CHECKS AND LIMITATIONS
+Automated suite: 91 tests passed, zero failed (node --test --test-isolation=none
+tests/*.test.mjs). Tests include mocked Edge auth/quota/catalogue/provider paths;
+these are not a substitute for deployed Groq or database concurrency tests.
+Browser: inspected desktop/mobile download and signed-out Future AI layouts;
+verified city filter removes other events and selected Shamva card exposes
+the correct recorded coordinates in its Google directions URL.
+The live service catalogue displayed 27 services; the Generators filter reduced
+it to two services and the 20kVa generator detail route opened successfully.
+One local Next image optimizer request timed out; its fallback handled the
+failure. Production optimizer reliability still needs a deployed smoke test.
+ESLint: zero errors, nine existing warnings (image elements and unused bindings).
+git diff --check passed. No automated check warnings were suppressed.
+Read-only production inspection: required catalogue tables/RLS exist; two
+December event records and official posters preserved; no production mutations.
+Final npm run build passed (38 static pages generated), including its TypeScript
+check. An earlier standalone npm run type-check also passed; the redundant final
+standalone run was stopped to release memory while the production build ran.
+The Edge handler also passed a separate strict TypeScript check with bundler
+module resolution; the Deno deployment entry point was not executed locally.
+Live AI end-to-end, SQL concurrency, physical Android/iOS interactions, Flutter
+checks and Zimbabwe download throughput remain unexecuted for the reasons above.
+Security: only public catalogue fields enter the model; private bookings, payment
+records, QR tokens and unpublished events are excluded. Prompts/history supplied
+by signed-in users go to Groq; the interface must not be used for sensitive data.
+Model text cannot guarantee factual correctness; booking/price confirmation
+remains in existing authoritative screens. References are allowlisted server-side.
