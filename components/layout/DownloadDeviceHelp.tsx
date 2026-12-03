@@ -2,7 +2,10 @@
 import { useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { ANDROID_DOWNLOAD_PAGE } from "@/lib/android-release";
 export default function DownloadDeviceHelp() {
+  const router = useRouter();
   const canvas = useRef<HTMLCanvasElement>(null);
   const [device, setDevice] = useState("desktop");
   useEffect(() => {
@@ -20,11 +23,18 @@ export default function DownloadDeviceHelp() {
     if (canvas.current)
       void QRCode.toCanvas(
         canvas.current,
-        "https://futuretimesevents.com/download",
+        ANDROID_DOWNLOAD_PAGE,
         { width: 192, margin: 2, errorCorrectionLevel: "M" },
       ).catch(() => {});
     return () => cancelAnimationFrame(frame);
   }, []);
+  useEffect(() => {
+    const refresh = () => { if (document.visibilityState === "visible") router.refresh(); };
+    const timer = setInterval(refresh, 300_000);
+    window.addEventListener("pageshow", refresh);
+    window.addEventListener("focus", refresh);
+    return () => { clearInterval(timer); window.removeEventListener("pageshow", refresh); window.removeEventListener("focus", refresh); };
+  }, [router]);
   return (
     <aside
       style={{ marginTop: 32, display: "grid", gap: 16 }}
@@ -41,14 +51,14 @@ export default function DownloadDeviceHelp() {
         {device === "android"
           ? "Your browser manages download progress and any available resume option. Open Downloads to check progress."
           : device === "ios"
-            ? "The APK is for Android. You can discover events and use your account on this website."
+            ? "Open the web app in Safari. To install it, tap Share, then Add to Home Screen. Your events and account are available on the website."
             : "Scan this QR code with your Android camera, then tap Download on your phone."}
       </p>
       <canvas
         ref={canvas}
         aria-label="QR code for futuretimesevents.com/download"
         role="img"
-        style={{ width: 192, height: 192, maxWidth: "100%" }}
+        style={{ display: device === "desktop" ? "block" : "none", width: 192, height: 192, maxWidth: "100%" }}
       />
       <Link href="/events">Continue on the website</Link>
     </aside>

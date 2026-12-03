@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import Image from "next/image";
 import Link from "next/link";
 import { Smartphone } from "lucide-react";
 import AndroidDownloadLink from "@/components/layout/AndroidDownloadLink";
-import { ANDROID_RELEASE } from "@/lib/android-release";
+import { ANDROID_RELEASE_PAGE } from "@/lib/android-release";
+import { getAndroidRelease } from "@/lib/android-release-server";
 import styles from "./download.module.css";
 import DownloadDeviceHelp from "@/components/layout/DownloadDeviceHelp";
 
@@ -14,7 +16,9 @@ export const metadata: Metadata = {
   alternates: { canonical: "/download" },
 };
 
-export default function DownloadPage() {
+export default async function DownloadPage() {
+  await connection();
+  const release = await getAndroidRelease();
   return (
     <div className={`container ${styles.page}`}>
       <section className={styles.hero} aria-labelledby="download-title">
@@ -34,7 +38,7 @@ export default function DownloadPage() {
           <div className={styles.actions}>
             <AndroidDownloadLink />
             <span>
-              Android APK · v{ANDROID_RELEASE.version} · {ANDROID_RELEASE.size}
+              {release ? `Android APK · v${release.version} · ${release.size}${release.build ? ` · Build ${release.build}` : ""}` : "Release details are temporarily unavailable. Download opens the latest GitHub release."}
             </span>
           </div>
           <p className={styles.webLink}>
@@ -60,17 +64,18 @@ export default function DownloadPage() {
             </div>
             <div>
               <dt>Version</dt>
-              <dd>{ANDROID_RELEASE.version}</dd>
+              <dd>{release?.version ?? "Check GitHub release"}{release?.build ? ` (build ${release.build})` : ""}</dd>
             </div>
             <div>
               <dt>Download size</dt>
-              <dd>{ANDROID_RELEASE.size}</dd>
+              <dd>{release?.size ?? "See release"}</dd>
             </div>
             <div>
               <dt>File type</dt>
               <dd>APK</dd>
             </div>
           </dl>
+          {release?.compatibility && <p>{release.compatibility}</p>}
         </div>
       </section>
 
@@ -83,7 +88,7 @@ export default function DownloadPage() {
           <li>
             <h3>Download the APK</h3>
             <p>
-              Tap “Download Android app” and wait for the {ANDROID_RELEASE.size}{" "}
+              Tap “Download Android app” and wait for the {release?.size ?? "APK"}{" "}
               file to finish downloading.
             </p>
           </li>
@@ -112,9 +117,9 @@ export default function DownloadPage() {
           <p>
             The download is hosted on the Future Times Events GitHub release.
           </p>
-          <a href={ANDROID_RELEASE.checksumUrl}>Download SHA-256 checksum</a>
-          <span>SHA-256</span>
-          <code>{ANDROID_RELEASE.sha256}</code>
+          <a href={ANDROID_RELEASE_PAGE}>View the published GitHub release</a>
+          <span>SHA-256 reported by GitHub for this APK</span>
+          <code>{release?.sha256 ?? "Checksum currently unavailable — check the release before installing."}</code>
         </div>
       </details>
     </div>

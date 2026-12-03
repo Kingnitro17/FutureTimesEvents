@@ -2,6 +2,16 @@
 // Service Worker for Web Push notifications.
 // Registered by lib/usePushSubscription.ts
 
+// Release metadata and redirects must always use the network, including requests
+// from already-open tabs. This worker never caches APK files or download pages.
+self.addEventListener('fetch', (event) => {
+  const url = new URL(event.request.url);
+  if (url.origin === self.location.origin &&
+      (url.pathname === '/download' || url.pathname.startsWith('/api/android/'))) {
+    event.respondWith(fetch(event.request, { cache: 'no-store' }));
+  }
+});
+
 self.addEventListener('push', (event) => {
   const data = event.data ? event.data.json() : {};
   const title   = data.title  || 'Future Times Events';

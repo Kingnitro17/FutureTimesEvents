@@ -1,0 +1,25 @@
+// Read-only smoke test against a running website, local or deployed.
+import assert from 'node:assert/strict';
+const base = new URL(process.argv[2] || 'http://127.0.0.1:3000');
+const metadata = await fetch(new URL('/api/android/release', base), { cache: 'no-store' });
+assert.equal(metadata.status, 200, 'release metadata unavailable');
+assert.match(metadata.headers.get('cache-control') || '', /no-store/);
+const { release } = await metadata.json();
+assert.ok(release.sizeBytes > 0);
+const target = new URL(release.apkUrl);
+assert.equal(target.origin, 'https://github.com');
+assert.ok(target.pathname.startsWith('/Kingnitro17/Future-Times-Events-App/releases/download/'));
+assert.ok(target.searchParams.has('asset'));
+const download = await fetch(new URL('/api/android/download', base), { redirect: 'manual', cache: 'no-store' });
+assert.equal(download.status, 302);
+assert.equal(download.headers.get('location'), release.apkUrl);
+assert.match(download.headers.get('cache-control') || '', /no-store/);
+const page = await fetch(new URL('/download', base), { cache: 'no-store' });
+assert.equal(page.status, 200);
+assert.match(page.headers.get('cache-control') || '', /no-store/);
+const html = await page.text();
+assert.ok(html.includes(release.size), 'page does not show live asset size');
+assert.ok((html.match(/href="\/api\/android\/download"/g) || []).length >= 3, 'header, mobile strip and page CTAs missing');
+assert.ok(html.includes('QR code for futuretimesevents.com/download'));
+if (release.build !== 2) assert.ok(!html.includes('Build 2'), 'unverified build 2 advertised');
+console.log(JSON.stringify({ passed: true, base: base.origin, version: release.version, sizeBytes: release.sizeBytes, build: release.build, sha256: release.sha256, destination: release.apkUrl }, null, 2));

@@ -18,7 +18,6 @@ import {
 } from "@/components/home/DiscoveryLocation";
 import { useEffect, useRef, useState } from "react";
 import AndroidDownloadLink from "./AndroidDownloadLink";
-import { ANDROID_RELEASE } from "@/lib/android-release";
 const links = [
   { href: "/future-ai", label: "Future AI" },
   { href: "/events", label: "Discover" },
@@ -171,7 +170,7 @@ export default function Navbar() {
               <Link href="/download" className="ft-app-strip-copy">
                 <strong>Get the Android app</strong>
                 <span>
-                  v{ANDROID_RELEASE.version} · {ANDROID_RELEASE.size}
+                  Latest Android release
                 </span>
               </Link>
               <AndroidDownloadLink className="ft-app-strip-button" compact />
