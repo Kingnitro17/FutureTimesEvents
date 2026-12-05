@@ -15,6 +15,7 @@ export const metadata: Metadata = {
     "Download Future Times Events for Android. Get the APK, view release details and follow the installation steps.",
   alternates: { canonical: "/download" },
 };
+export const maxDuration = 60;
 
 export default async function DownloadPage() {
   await connection();
@@ -75,6 +76,8 @@ export default async function DownloadPage() {
               <dd>APK</dd>
             </div>
           </dl>
+          <p>Released {new Date(release.publishedAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Harare" })}</p>
+          {release.fallback && <p role="status">Showing the last verified download while we check for release updates.</p>}
           {release?.compatibility && <p>{release.compatibility}</p>}
         </div>
       </section>

@@ -1,12 +1,14 @@
-Android website distribution — 3 December 2026
+Android website distribution — 5 December 2026
 
-Verification blocker
-The supplied build 2 checksum is
+Verified build 2
+The full published APK was downloaded and independently SHA-256 verified:
 4538FBCADF299FAAC6E0CB7FEF32EFF7D838169324AAB70B985D63DF2D95BC96.
-The public GitHub latest-release API still reports the 29 November v1.0.0 APK,
-96,595,191 bytes. A full download was independently hashed and returned
-80B1781FFDC3B6D29859D4398823003B67AD6879BEBEC8BD4D6DACB52D1F7892.
-Therefore the website must not advertise build 2 or 104 MB yet.
+GitHub latest stable release: v1.0, published 5 December 2026 at 15:05:21 UTC.
+Actual browser_download_url:
+https://github.com/Kingnitro17/Future-Times-Events-App/releases/download/v1.0/app-release.apk
+Actual size: 109,069,984 bytes (109.1 decimal MB / approximately 104 MiB).
+This replaces the earlier 3 December audit blocker. Public app version 1.0.0,
+build 2 and Android 7.0+ are identified by the supplied matching checksum.
 The APK/signing/Flutter repository and all databases were left unchanged.
 
 Entry-point audit
@@ -21,18 +23,25 @@ package.json version is the website package version, not the Android release.
 Release service
 lib/android-release-server.ts fetches only the fixed application repository's
 GitHub /releases/latest endpoint on the server. Next's shared Data Cache refreshes
-every 300 seconds. Response Date prevents failed revalidation from advertising
-metadata older than 15 minutes. Request timeout: eight seconds. No paid service.
+every 300 seconds. Full streamed download verification (45-second timeout,
+250 MB safety limit) is cached by asset identity, update time, size and digest.
+Only verified APKs become the latest cached result. Failed refreshes retain the
+last good cached release; cache eviction/cold starts fall back to the independently
+verified metadata in lib/android-release-verified.json. No paid service or database.
+GitHub metadata request timeout: eight seconds. Function duration allowance: 60s.
 Anonymous GitHub access works; optional server-only GITHUB_RELEASE_TOKEN can
 increase API rate limits. Never use a NEXT_PUBLIC token or commit a token.
 lib/android-release.ts validates published/non-prerelease releases and requires
 one uploaded universal APK on the correct repository's download path. Ambiguous
-or unavailable releases fail safely to GitHub's latest-release page.
+or unavailable releases retain the last verified APK instead of switching users.
 Future version, size, checksum and destination come from GitHub automatically.
 Build 2 and Android 7.0+ labels require the supplied build 2 digest; unknown future
 internal build numbers/Android minimums are not guessed from version names.
-GitHub asset digests are displayed as GitHub-reported checksums. The website does
-not download and hash every future 100 MB binary during a visitor request.
+GitHub asset digests are checked against the complete downloaded bytes before
+promotion. A new asset's first verification can take longer than ordinary cached
+requests. The committed baseline has already passed this exact full-file check.
+Do not overwrite/delete old verified release assets: retaining versioned APKs is
+necessary for working fallback URLs. No website can serve a removed GitHub file.
 
 Cache behavior
 GET /api/android/release returns current metadata; GET /api/android/download
@@ -51,7 +60,7 @@ download-page QR. Browser Downloads handles APK progress/resume.
 Publishing
 Owner explicitly approved pushing this change to Vercel-linked master despite
 the older dev_mode/main workflow in AGENTS.md. No branch histories are rewritten.
-After the app owner replaces the GitHub APK with the verified signed build 2
-asset, GitHub's digest and metadata should propagate within the server cache
-window. Confirm the new checksum before announcing build 2 publicly. Keep only
-one universal .apk asset on each latest published release.
+New GitHub stable releases are discovered on the next five-minute revalidation;
+successful full-file verification promotes them without website redeployment.
+Keep one universal .apk asset on each latest published stable release. Releases
+without a GitHub SHA-256 digest remain pending rather than bypassing verification.

@@ -28,7 +28,8 @@ export function parseAndroidRelease(value: unknown) {
   const sha256 = asset.digest?.match(/^sha256:([a-f0-9]{64})$/i)?.[1].toUpperCase() ?? null;
   url.searchParams.set("asset", `${asset.id}-${Date.parse(asset.updated_at)}`);
   return {
-    version: release.tag_name.replace(/^v/i, ""),
+    version: sha256 === EXPECTED_BUILD_2_SHA256 ? "1.0.0" : release.tag_name.replace(/^v/i, ""),
+    releaseTag: release.tag_name,
     build: sha256 === EXPECTED_BUILD_2_SHA256 ? 2 : null,
     compatibility: sha256 === EXPECTED_BUILD_2_SHA256 ? "Android 7.0+" : null,
     sizeBytes: asset.size, size: `${(asset.size / 1_000_000).toFixed(1)} MB`,

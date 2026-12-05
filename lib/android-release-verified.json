@@ -1,0 +1,18 @@
+{
+  "tag_name": "v1.0",
+  "draft": false,
+  "prerelease": false,
+  "published_at": "2026-12-05T15:05:21Z",
+  "verified_at": "2026-12-05T15:19:09.6775353Z",
+  "assets": [
+    {
+      "id": 837083232,
+      "name": "app-release.apk",
+      "size": 109069984,
+      "state": "uploaded",
+      "browser_download_url": "https://github.com/Kingnitro17/Future-Times-Events-App/releases/download/v1.0/app-release.apk",
+      "digest": "sha256:4538fbcadf299faac6e0cb7fef32eff7d838169324aab70b985d63df2d95bc96",
+      "updated_at": "2026-12-05T15:04:32Z"
+    }
+  ]
+}

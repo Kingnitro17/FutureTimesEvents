@@ -1,5 +1,6 @@
 import { getAndroidRelease } from "@/lib/android-release-server";
 import { ANDROID_RELEASE_PAGE } from "@/lib/android-release";
+export const maxDuration = 60;
 
 export async function GET() {
   const release = await getAndroidRelease();
