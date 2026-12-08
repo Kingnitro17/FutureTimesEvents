@@ -112,6 +112,25 @@
   --accent-light: #9B5EFF;
   --accent-rgb:   114,34,227;
 
+  /* Aurora refinement aliases. Existing tokens remain the source of truth for
+     compatibility; these names make contextual accents explicit and reusable. */
+  --future-violet: #7028E4;
+  --radiant-amethyst: #A34CF3;
+  --electric-rose: #E94B91;
+  --glacier-cyan: #00B8D9;
+  --future-jade: #10B9A3;
+  --champagne-gold: #E8BD82;
+  --pearlescent-white: #F7F7FB;
+  --deep-ink: #14121F;
+  --slate-violet: #656174;
+  --pearl-grey: #E6E3ED;
+
+  --grad-future-signature: linear-gradient(135deg, #7028E4, #A34CF3 52%, #E94B91);
+  --grad-future-intelligence: linear-gradient(135deg, #7028E4, #00B8D9);
+  --grad-future-together: linear-gradient(135deg, #A34CF3, #E94B91);
+  --grad-future-horizon: linear-gradient(135deg, #00B8D9, #10B9A3);
+  --grad-future-luxury: linear-gradient(135deg, #F8EBDD, #E8BD82);
+
   /* Brand Gradients */
   --grad-primary:   linear-gradient(135deg,#FF55C2,#7222E3);
   --grad-ocean:     linear-gradient(135deg,#2CC4EA,#533885);
@@ -161,6 +180,19 @@ body {
   -moz-osx-font-smoothing: grayscale;
   max-inline-size: 100%;
   min-width: 320px;
+  overflow-x: clip;
+}
+
+/* Keep interactive controls comfortable on narrow touch screens without
+   changing established component layouts. */
+button, a, input, select, textarea {
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (max-width: 430px) {
+  .container {
+    padding-inline: 16px;
+  }
 }
 
 /* ── Paragraph default: readable measure ── */
