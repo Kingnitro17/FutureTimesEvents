@@ -1,5 +1,16 @@
 .home {
   padding: calc(var(--nav-h) + 32px) 0 0;
+  position: relative;
+  isolation: isolate;
+}
+.home::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 auto;
+  height: 420px;
+  background: radial-gradient(circle at 78% 12%, rgb(163 76 243 / 0.12), transparent 34%), radial-gradient(circle at 18% 0%, rgb(0 184 217 / 0.08), transparent 28%);
+  pointer-events: none;
 }
 .intro {
   display: flex;
@@ -12,7 +23,7 @@
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 1.6px;
-  color: var(--accent);
+  color: var(--future-violet);
 }
 .intro h1 {
   font-family: var(--font-heading);
@@ -22,7 +33,10 @@
   margin: 8px 0;
 }
 .intro h1 span {
-  color: var(--accent);
+  background: var(--grad-future-signature);
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
 }
 .intro p {
   font-size: 14px;
@@ -46,7 +60,8 @@
   gap: 16px;
   align-items: center;
   padding: 16px;
-  background: white;
+  background: rgb(255 255 255 / 0.88);
+  backdrop-filter: blur(14px);
   border: 1px solid var(--border);
   border-radius: 16px;
 }
@@ -72,7 +87,7 @@
   color: var(--text);
 }
 .search button {
-  background: var(--accent);
+  background: var(--grad-future-intelligence);
   color: white;
   width: 40px;
   height: 40px;
@@ -185,8 +200,8 @@
     border-color 0.2s;
 }
 .card:hover {
-  border-color: #7222e340;
-  box-shadow: 0 8px 24px #1e1b4b08;
+  border-color: rgb(163 76 243 / 0.42);
+  box-shadow: 0 12px 28px rgb(112 40 228 / 0.10);
 }
 .cardLink {
   display: block;
@@ -196,7 +211,7 @@
 .eventImage {
   position: relative;
   aspect-ratio: 16/9;
-  background: #efeff5;
+  background: linear-gradient(135deg, #f1ebfc, #e9fafd);
   overflow: hidden;
 }
 .eventImage img {

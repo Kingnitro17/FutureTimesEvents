@@ -445,7 +445,7 @@ h5, h6 {
 
 /* ── VARIANTS ── */
 /* btn-primary: accessible high-contrast CTA (WCAG AA on white/dark bg) */
-.btn-primary  { background: var(--grad-primary); color: #fff; box-shadow: 0 4px 20px rgba(var(--accent-rgb),0.28); }
+.btn-primary  { background: var(--grad-future-signature); color: #fff; box-shadow: 0 4px 20px rgb(112 40 228 / 0.28); }
 .btn-primary:hover { box-shadow: 0 8px 28px rgba(var(--accent-rgb),0.42); }
 
 /* btn-outline: ghost with border (for nav/secondary) */
@@ -463,7 +463,7 @@ h5, h6 {
 }
 .btn-ghost    { background: transparent; border: 1px solid var(--border); color: var(--text-muted); }
 .btn-ghost:hover { border-color: var(--border-hover); color: var(--text); }
-.btn-grad     { background: var(--grad-primary); color: #fff; box-shadow: 0 4px 20px rgba(var(--accent-rgb),0.28); }
+.btn-grad     { background: var(--grad-future-signature); color: #fff; box-shadow: 0 4px 20px rgb(112 40 228 / 0.28); }
 .btn-grad:hover { box-shadow: 0 8px 28px rgba(var(--accent-rgb),0.38); }
 .btn-danger   { background: rgba(239,68,68,0.08); border: 1px solid rgba(239,68,68,0.2); color: #ef4444; }
 .btn-danger:hover { background: rgba(239,68,68,0.14); }
@@ -649,7 +649,7 @@ h5, h6 {
 ═══════════════════════════════════════════════ */
 .container {
   width: 100%;
-  max-width: 1280px;
+  max-width: 1240px;
   margin-inline: auto;
   padding-inline: var(--sp-3); /* 16px */
 }
@@ -1006,10 +1006,10 @@ img {
 .ft-button { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:48px; padding:12px 24px; border-radius:12px; font:600 14px/1.4 var(--font-body); border:1px solid transparent; cursor:pointer; transition:transform .2s,box-shadow .2s; text-align:center; }
 .ft-button:hover { transform:translateY(-2px); box-shadow:var(--shadow-sm); }
 .ft-button:disabled { cursor:not-allowed; opacity:.55; transform:none; }
-.ft-button-primary { background:var(--grad-primary); color:white; }
-.ft-button-outline { background:white; border-color:var(--border); color:var(--text); }
+.ft-button-primary { background:var(--grad-future-signature); color:white; box-shadow:0 8px 20px rgb(112 40 228 / 0.18); }
+.ft-button-outline { background:var(--pearlescent-white); border-color:var(--pearl-grey); color:var(--deep-ink); }
 .ft-text-link { gap:8px; font-size:13px; font-weight:600; color:var(--text); }
-.ft-text-link:hover { color:var(--accent); }
+.ft-text-link:hover { color:var(--future-violet); }
 .ft-menu-toggle { display:inline-flex; align-items:center; justify-content:center; width:44px; height:44px; border-radius:12px; cursor:pointer; }
 .ft-header .ft-menu-toggle { display:none; }
 .ft-skip { position:fixed; top:-80px; left:16px; background:white; padding:16px; z-index:100; }
